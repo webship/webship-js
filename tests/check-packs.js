@@ -34,7 +34,7 @@ const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const PACKS = [
   'angular', 'aspnet-core', 'astro', 'backdrop-cms', 'bbpress', 'bootstrap', 'buddypress', 'bugzilla', 'codeigniter', 'craft-cms', 'diffy', 'discourse', 'django', 'django-cms', 'docusaurus',
   'drupal-cms', 'drupal-core', 'fastapi', 'filament', 'flask', 'flutter', 'gatsby', 'ghost', 'gitea', 'grafana', 'headless-ui', 'home-assistant', 'hubspot-cms', 'immich', 'jira', 'joomla', 'kanboard', 'keycloak', 'laravel', 'leantime', 'learnpress', 'magento', 'mantisbt', 'material-ui', 'mautic', 'mediawiki', 'moodle',
-  'nestjs', 'nextcloud', 'nextjs', 'odoo', 'opencart', 'openproject', 'payload', 'penpot', 'phorge', 'phpbb', 'plane', 'prestashop', 'redmine', 'request-tracker', 'roundcube', 'shopify', 'spring-boot', 'squarespace', 'strapi', 'superset', 'svelte', 'symfony', 'taiga', 'typo3', 'uikit', 'uptime-kuma', 'vikunja', 'vue', 'wagtail', 'webflow', 'wekan', 'woocommerce',
+  'nestjs', 'nextcloud', 'nextjs', 'odoo', 'opencart', 'openproject', 'payload', 'penpot', 'phorge', 'phpbb', 'plane', 'prestashop', 'redmine', 'request-tracker', 'roundcube', 'shopify', 'spring-boot', 'squarespace', 'strapi', 'superset', 'svelte', 'symfony', 'taiga', 'typo3', 'uikit', 'uptime-kuma', 'vaultwarden', 'vikunja', 'vue', 'wagtail', 'webflow', 'wekan', 'woocommerce',
   'wordpress',
 ];
 // A pack whose glob loads another pack's steps too.
