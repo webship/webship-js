@@ -33,7 +33,7 @@ const CUCUMBER = path.join(ROOT, 'node_modules', '@cucumber', 'cucumber', 'bin',
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const PACKS = [
   'angular', 'aspnet-core', 'astro', 'backdrop-cms', 'bbpress', 'bootstrap', 'buddypress', 'bugzilla', 'codeigniter', 'craft-cms', 'diffy', 'discourse', 'django', 'django-cms', 'docusaurus',
-  'drupal-cms', 'drupal-core', 'espocrm', 'fastapi', 'filament', 'flask', 'flutter', 'freescout', 'gatsby', 'ghost', 'gitea', 'grafana', 'headless-ui', 'home-assistant', 'hubspot-cms', 'immich', 'jira', 'joomla', 'kanboard', 'keycloak', 'laravel', 'leantime', 'learnpress', 'magento', 'mantisbt', 'material-ui', 'mautic', 'mediawiki', 'moodle',
+  'drupal-cms', 'drupal-core', 'espocrm', 'express', 'fastapi', 'filament', 'flask', 'flutter', 'freescout', 'gatsby', 'ghost', 'gitea', 'grafana', 'headless-ui', 'home-assistant', 'hubspot-cms', 'immich', 'jira', 'joomla', 'kanboard', 'keycloak', 'laravel', 'leantime', 'learnpress', 'magento', 'mantisbt', 'material-ui', 'mautic', 'mediawiki', 'moodle',
   'nestjs', 'nextcloud', 'nextjs', 'odoo', 'opencart', 'openproject', 'osticket', 'payload', 'penpot', 'phorge', 'phpbb', 'plane', 'prestashop', 'redmine', 'request-tracker', 'roundcube', 'shopify', 'spring-boot', 'squarespace', 'strapi', 'superset', 'svelte', 'symfony', 'taiga', 'typo3', 'uikit', 'uptime-kuma', 'vaultwarden', 'vikunja', 'vue', 'wagtail', 'webflow', 'wekan', 'woocommerce',
   'wordpress',
 ];
