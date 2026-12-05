@@ -32,13 +32,14 @@ const INIT = path.join(ROOT, 'bin', 'init-webship.js');
 const CUCUMBER = path.join(ROOT, 'node_modules', '@cucumber', 'cucumber', 'bin', 'cucumber.js');
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const PACKS = [
-  'angular', 'aspnet-core', 'astro', 'backdrop-cms', 'bbpress', 'bootstrap', 'buddypress', 'bugzilla', 'bulma', 'codeigniter', 'craft-cms', 'diffy', 'discourse', 'django', 'django-cms', 'docusaurus',
+  'adminlte', 'angular', 'aspnet-core', 'astro', 'backdrop-cms', 'bbpress', 'bootstrap', 'buddypress', 'bugzilla', 'bulma', 'codeigniter', 'craft-cms', 'diffy', 'discourse', 'django', 'django-cms', 'docusaurus',
   'drupal-cms', 'drupal-core', 'espocrm', 'express', 'fastapi', 'filament', 'flask', 'flutter', 'freescout', 'gatsby', 'ghost', 'gitea', 'grafana', 'headless-ui', 'home-assistant', 'hubspot-cms', 'huginn', 'immich', 'jekyll', 'jellyfin', 'jira', 'joomla', 'kanboard', 'keycloak', 'laravel', 'leantime', 'learnpress', 'magento', 'mantisbt', 'material-ui', 'mautic', 'mediawiki', 'meilisearch', 'moodle',
   'nestjs', 'nextcloud', 'nextjs', 'odoo', 'opencart', 'openproject', 'osticket', 'payload', 'penpot', 'phorge', 'phpbb', 'plane', 'prestashop', 'rails', 'redmine', 'request-tracker', 'roundcube', 'shopify', 'spring-boot', 'squarespace', 'strapi', 'suitecrm', 'superset', 'svelte', 'symfony', 'taiga', 'typo3', 'uikit', 'uptime-kuma', 'vaultwarden', 'vikunja', 'vue', 'wagtail', 'webflow', 'wekan', 'woocommerce',
   'wordpress',
 ];
-// A pack whose glob loads another pack's steps too.
-const BRINGS = { bbpress: ['wordpress'], buddypress: ['wordpress'], 'drupal-cms': ['drupal-core'], filament: ['laravel'], learnpress: ['wordpress'], woocommerce: ['wordpress'] };
+// A pack whose glob loads another pack's steps too, or that is always loaded beside another (AdminLTE's pack covers only
+// what AdminLTE adds to Bootstrap, and its features drive the Bootstrap components with the Bootstrap pack's steps).
+const BRINGS = { adminlte: ['bootstrap'], bbpress: ['wordpress'], buddypress: ['wordpress'], 'drupal-cms': ['drupal-core'], filament: ['laravel'], learnpress: ['wordpress'], woocommerce: ['wordpress'] };
 const COMPANION = 'diffy';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'webship-js-packs-'));
