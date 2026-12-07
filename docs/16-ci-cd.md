@@ -144,15 +144,19 @@ GitLab's first-party CI/CD, on GitLab.com's shared runners or on runners of your
 
 ### Pipeline contents
 
-Single job `webship-js-test` running on the `node:24` image:
+Pipelines run only on a schedule, by hand (`Build → Pipelines → Run pipeline`) or through the API, never on a push (`workflow: rules` on `$CI_PIPELINE_SOURCE`): CI minutes are a limited budget. Add a schedule in `Build → Pipeline schedules`, or drop the `workflow:` block to run on every push.
 
-1. `npm install`.
-2. `npx playwright install --with-deps chromium` (installs the system libraries Chromium needs, nothing else).
-3. `npm start &` + `sleep 3`.
-4. `npm test`.
-5. Keeps `tests/reports/`, `screenshots/` and `videos/` as the `cucumber-report` artifact for 14 days, passed or failed.
+Two jobs on the `node:24` image:
 
-`FORCE_COLOR: "1"` is set in the job's `variables:` block.
+- `webship-js-checks` runs in every pipeline, with no browser (`PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`): `npm install`, then `npm run test:report`, `npm run test:dry-run` and `npm run test:examples`.
+- `webship-js-test` is the full suite, started by hand from the pipeline page (`when: manual`):
+  1. `npm install`.
+  2. `npx playwright install --with-deps chromium` (installs the system libraries Chromium needs, nothing else).
+  3. `npm start &` + `sleep 3`.
+  4. `npm test`.
+  5. Keeps `tests/reports/`, `screenshots/` and `videos/` as the `cucumber-report` artifact for 14 days, passed or failed.
+
+`FORCE_COLOR: "1"` is set in the `variables:` block.
 
 ### Badge
 
@@ -184,7 +188,7 @@ Download it from the job page. For test results on the merge-request page, add `
 ### Notes
 
 - The `node:24` Docker image carries no browser: `--with-deps` installs Chromium and its system libraries on each run. Use `cache:` keyed on a lockfile to skip the npm part on reruns.
-- Merge-request pipelines (`workflow.rules`) trigger by default; add `rules:` to scope to specific branches.
+- Push and merge-request pipelines are off (`workflow: rules`); add `push` or `merge_request_event` to the rule to turn them on.
 - For self-hosted runners on macOS / Windows, set `tags:` on the job and on the runner registration so the right runner picks up the work.
 - Per-browser matrix: use `parallel.matrix` with `BROWSER: [chromium, firefox, webkit]`.
 
@@ -206,30 +210,42 @@ Atlassian Bitbucket's native CI/CD, linked tightly to Jira / Confluence / Trello
 
 ### Pipeline contents
 
-`bitbucket-pipelines.yml` defines a single default pipeline:
+`bitbucket-pipelines.yml` defines two custom pipelines and no `default:` one, so a push starts nothing: CI minutes are a limited budget. Run one from `Pipelines → Run pipeline`, or add a schedule in `Pipelines → Schedules`.
 
 ```yaml
 image: node:24
 
 pipelines:
-  default:
-    - step:
-        name: Install and Test
-        caches:
-          - node
-        script:
-          - npm install
-          - npx playwright install --with-deps chromium
-          - npm start &
-          - sleep 3
-          - FORCE_COLOR=1 npm test
-        artifacts:
-          - tests/reports/**
-          - screenshots/**
-          - videos/**
+  custom:
+    # The light checks: no browser is downloaded.
+    checks:
+      - step:
+          name: Checks
+          script:
+            - export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+            - npm install
+            - npm run test:report
+            - npm run test:dry-run
+            - npm run test:examples
+    # The full suite in Chromium against the examples/ pages.
+    full-suite:
+      - step:
+          name: Install and Test
+          caches:
+            - node
+          script:
+            - npm install
+            - npx playwright install --with-deps chromium
+            - npm start &
+            - sleep 3
+            - FORCE_COLOR=1 npm test
+          artifacts:
+            - tests/reports/**
+            - screenshots/**
+            - videos/**
 ```
 
-`FORCE_COLOR=1` is set on the `npm test` line.
+`FORCE_COLOR=1` is set on the `npm test` line. Rename `full-suite:` to `default:` to run the suite on every push.
 
 ### Badge
 
@@ -243,12 +259,12 @@ Uses shields.io as a proxy because Bitbucket does not expose a native SVG endpoi
 
 ### Reports
 
-The step's `artifacts:` keep `tests/reports/`, `screenshots/` and `videos/`; Bitbucket captures artifacts whether the step passed or failed. Download them from the build page; how long they are kept depends on the plan (see the Bitbucket docs).
+The `full-suite` step's `artifacts:` keep `tests/reports/`, `screenshots/` and `videos/`; Bitbucket captures artifacts whether the step passed or failed. Download them from the build page; how long they are kept depends on the plan (see the Bitbucket docs).
 
 ### Notes
 
 - `size: 2x` on the step gives it twice the memory and CPU, for a slower site or a bigger suite.
-- `pipelines.default` runs on every branch; use `pipelines.branches.<name>` to scope it, and `pull-requests:` for PR builds.
+- `pipelines.default` would run on every branch, `pipelines.branches.<name>` on one, and `pull-requests:` on PR builds; the shipped file uses none of them.
 - Atlassian's Pipes (`pipe:`) catalogue covers Slack notifications, AWS deploys, Jira issue transitions, etc. — drop them into the `script:` section as named steps.
 - Per-browser matrix: define three steps under `parallel:` with `BROWSER` env variations.
 

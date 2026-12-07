@@ -1,18 +1,32 @@
+# Bitbucket Pipelines for webship-js. Only custom pipelines, started by hand or on a
+# schedule, never on a push: CI minutes are a shared, limited budget.
 image: node:24
 
 pipelines:
-  default:
-    - step:
-        name: Install and Test
-        caches:
-          - node
-        script:
-          - npm install
-          - npx playwright install --with-deps chromium
-          - npm start &
-          - sleep 3
-          - FORCE_COLOR=1 npm test
-        artifacts:
-          - tests/reports/**
-          - screenshots/**
-          - videos/**
+  custom:
+    # The light checks: no browser is downloaded.
+    checks:
+      - step:
+          name: Checks
+          script:
+            - export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+            - npm install
+            - npm run test:report
+            - npm run test:dry-run
+            - npm run test:examples
+    # The full suite in Chromium against the examples/ pages.
+    full-suite:
+      - step:
+          name: Install and Test
+          caches:
+            - node
+          script:
+            - npm install
+            - npx playwright install --with-deps chromium
+            - npm start &
+            - sleep 3
+            - FORCE_COLOR=1 npm test
+          artifacts:
+            - tests/reports/**
+            - screenshots/**
+            - videos/**
