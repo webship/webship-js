@@ -1,17 +1,38 @@
+# GitLab CI for webship-js. Pipelines run only on a schedule, by hand ("Run pipeline")
+# or through the API, never on a push: CI minutes are a shared, limited budget.
 image: node:24
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE =~ /^(schedule|web|api|trigger)$/
+    - when: never
 
 variables:
   FORCE_COLOR: "1"
 
-before_script:
-  - npm install
-  - npx playwright install --with-deps chromium
-
 stages:
   - test
 
+# The light checks: no browser is downloaded.
+webship-js-checks:
+  stage: test
+  variables:
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+  script:
+    - npm install
+    - npm run test:report
+    - npm run test:dry-run
+    - npm run test:examples
+
+# The full suite in Chromium against the examples/ pages: start it by hand.
 webship-js-test:
   stage: test
+  rules:
+    - when: manual
+      allow_failure: true
+  before_script:
+    - npm install
+    - npx playwright install --with-deps chromium
   script:
     - npm start &
     - sleep 3
@@ -24,8 +45,3 @@ webship-js-test:
       - tests/reports/
       - screenshots/
       - videos/
-
-  only:
-    refs:
-      - tags
-      - branches
