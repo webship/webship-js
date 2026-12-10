@@ -32,7 +32,7 @@ const INIT = path.join(ROOT, 'bin', 'init-webship.js');
 const CUCUMBER = path.join(ROOT, 'node_modules', '@cucumber', 'cucumber', 'bin', 'cucumber.js');
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const PACKS = [
-  'adminlte', 'angular', 'aspnet-core', 'astro', 'backdrop-cms', 'bbpress', 'bootstrap', 'buddypress', 'bugzilla', 'bulma', 'codeigniter', 'craft-cms', 'daisyui', 'diffy', 'discourse', 'django', 'django-cms', 'dokuwiki', 'docusaurus',
+  'adminlte', 'angular', 'aspnet-core', 'astro', 'backdrop-cms', 'bbpress', 'bootstrap', 'buddypress', 'bugzilla', 'bulma', 'cakephp', 'codeigniter', 'craft-cms', 'daisyui', 'diffy', 'discourse', 'django', 'django-cms', 'dokuwiki', 'docusaurus',
   'drupal-cms', 'drupal-core', 'espocrm', 'express', 'fastapi', 'filament', 'flask', 'flutter', 'freescout', 'gatsby', 'ghost', 'gitea', 'grafana', 'headless-ui', 'home-assistant', 'hubspot-cms', 'hugo', 'huginn', 'immich', 'jekyll', 'jellyfin', 'jira', 'joomla', 'kanboard', 'keycloak', 'laravel', 'laravel-go', 'leantime', 'learnpress', 'magento', 'mantisbt', 'material-ui', 'matomo', 'mautic', 'mediawiki', 'meilisearch', 'metabase', 'moodle',
   'nestjs', 'nextcloud', 'nextjs', 'odoo', 'opencart', 'openproject', 'osticket', 'paperless-ngx', 'payload', 'penpot', 'phorge', 'phpbb', 'plane', 'prestashop', 'rails', 'redmine', 'request-tracker', 'roundcube', 'shopify', 'spring-boot', 'squarespace', 'statamic', 'strapi', 'suitecrm', 'superset', 'svelte', 'symfony', 'taiga', 'typo3', 'uikit', 'umami', 'uptime-kuma', 'vaultwarden', 'vikunja', 'vue', 'wagtail', 'webflow', 'wekan', 'woocommerce',
   'wordpress',
