@@ -56,6 +56,10 @@
     "url": "git+https://github.com/webship/webship-js.git"
   },
   "author": "Webship.co",
+  "funding": {
+    "type": "individual",
+    "url": "https://webship.co/sponsor"
+  },
   "license": "MIT",
   "bugs": {
     "url": "https://github.com/webship/webship-js/issues"
