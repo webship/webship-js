@@ -329,3 +329,56 @@ npx cucumber-js --tags "@critical and not @wip" --parallel 4 --retry 1 --retry-t
 
 Translation: zero slow-mo, 4 parallel processes, retry `@flaky` once,
 fresh `screenshots/` each run, only `@critical` (excluding work-in-progress).
+
+---
+
+## Recipe — run in a Chromium that is already running (CDP)
+
+A project can run its scenarios in a Chromium it did not start, a local one
+started with `--remote-debugging-port=9222` or a browser service, by
+extending `PlaywrightWorld` in its own World. Load this file after the
+webship-js step definitions in the `require` list of `cucumber.js`
+(`tests/step-definitions/**/*.js` already comes after them):
+
+```js
+// tests/step-definitions/cdp-world.js
+const { setWorldConstructor } = require('@cucumber/cucumber');
+const { chromium } = require('playwright');
+const { PlaywrightWorld } = require('webship-js/tests/step-definitions/webship');
+
+class ProjectWorld extends PlaywrightWorld {
+  async openBrowser(extraContextOptions) {
+    const endpoint = process.env.WEBSHIP_CDP_URL;
+    if (!endpoint) return super.openBrowser(extraContextOptions);
+
+    try {
+      this.playwrightBrowser = await chromium.connectOverCDP(endpoint, {
+        timeout: 15000,
+      });
+    } catch {
+      // The endpoint can carry a token: do not print it.
+      throw new Error('Could not connect to external Chromium');
+    }
+
+    await this.openContext(extraContextOptions);
+  }
+}
+
+setWorldConstructor(ProjectWorld);
+```
+
+```bash
+WEBSHIP_CDP_URL=http://127.0.0.1:9222 LAUNCH_URL=http://127.0.0.1:8080 \
+npx cucumber-js --config cucumber.js --parallel 2
+```
+
+- Without `WEBSHIP_CDP_URL` the suite launches its own browser, as before.
+- Each scenario gets a new context from `openContext()`, with the context
+  options of `playwright.config.ts`, the smart waits and every page setup. It
+  shares no cookies or storage with the browser's own tabs or with another
+  scenario, `--parallel` included.
+- At the end of a scenario webship-js closes the contexts it opened and
+  disconnects. The browser and the tabs it already had stay open.
+- The site under test must be reachable from that browser, and a
+  `WEBSHIP_CDP_URL` with a token in it belongs in a secret, not in
+  `cucumber.js`.
