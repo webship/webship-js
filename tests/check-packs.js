@@ -40,6 +40,10 @@ const PACKS = [
 // A pack whose glob loads another pack's steps too, or that is always loaded beside another (AdminLTE's pack covers only
 // what AdminLTE adds to Bootstrap, and its features drive the Bootstrap components with the Bootstrap pack's steps).
 const BRINGS = { adminlte: ['bootstrap'], bbpress: ['wordpress'], buddypress: ['wordpress'], 'drupal-cms': ['drupal-core'], filament: ['laravel'], 'laravel-go': ['laravel'], learnpress: ['wordpress'], woocommerce: ['wordpress'] };
+// Packs that register their shared phrases once, through a common registry (web-analytics-shared.js): the
+// phrase is defined in whichever of them loads first, and it is that pack's definition for every member.
+const FAMILIES = [['matomo', 'umami']];
+const familyOf = (p) => (FAMILIES.find((f) => f.includes(p)) || [p]);
 const COMPANION = 'diffy';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'webship-js-packs-'));
@@ -214,7 +218,7 @@ function analyse(messages) {
       steps.push(Object.assign({ defs: ts.stepDefinitionIds.map((id) => defs.get(id)) }, pickleSteps.get(ts.pickleStepId)));
     }
   }
-  const loaded = (set) => new Set(['webship-js'].concat(...set.map((p) => [p].concat(BRINGS[p] || []))));
+  const loaded = (set) => new Set(['webship-js'].concat(...set.map((p) => familyOf(p).concat(BRINGS[p] || []))));
   const among = (step, set) => { const l = loaded(set); return step.defs.filter((d) => l.has(d.pack)); };
   return { steps, among };
 }
@@ -247,7 +251,7 @@ try {
   for (let i = 0; i < PACKS.length; i += 1) {
     for (let j = i + 1; j < PACKS.length; j += 1) {
       const [a, b] = [PACKS[i], PACKS[j]];
-      if (a === COMPANION || b === COMPANION || (BRINGS[a] || []).includes(b) || (BRINGS[b] || []).includes(a)) continue;
+      if (a === COMPANION || b === COMPANION || (BRINGS[a] || []).includes(b) || (BRINGS[b] || []).includes(a) || familyOf(a).includes(b)) continue;
       const n = steps.filter((s) => (s.pack === a || s.pack === b) && among(s, [s.pack]).length === 1 && among(s, [a, b]).length > 1).length;
       if (n) shared.push(`${a}+${b} ${n}`);
     }
