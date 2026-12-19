@@ -36,6 +36,18 @@ LAUNCH_URL=https://your-site.example npm test
 
 Without `LAUNCH_URL` the suite opens `http://localhost:8080`.
 
+## Reports
+
+Each run writes the HTML report to `tests/reports/cucumber_report.html`. `npm run generate-reports` builds it again from `tests/reports/cucumber_report.json`, and makes only the HTML report.
+
+The PDF report needs `--format all` (HTML and PDF) or `--format pdf`. From npm, the flag goes after `--`:
+
+```
+npm run generate-reports -- --format all
+```
+
+The PDF is written next to the HTML report, as `tests/reports/cucumber_report.pdf`. For its paper size, orientation and margins, see [Export to PDF](docs/11-debugging.md#export-to-pdf).
+
 ## Sponsor
 
 Webship-js, its step packs, Webship Workspace and its plugins are free and open source. If they help your team, please [sponsor Webship](https://webship.co/sponsor). Sponsorship keeps them working with every new release of the platforms they test.
