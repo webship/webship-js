@@ -70,25 +70,28 @@ The labeled assertion resolves the accessible name in priority order:
 The `keyboard.steps.js` file exposes:
 
 ```gherkin
-When I press the "Tab" key
-When I press the "Tab" key 3 times
-When I press the "Enter" key
-When I press the "Escape" key
-When I press the "ArrowDown" key
+When I press the key "Tab"
+When I press the key "Tab" 3 times
+When I press the keys "Shift+Tab" 2 times
+When I press the key "Enter"
+When I press the key "Escape"
+When I press the key "ArrowDown" 2 times on the element "#sizes"
 ```
+
+`key` takes one key and its short aliases (`tab`, `enter`, `esc`, `up`, `down`); `keys` takes a combination (`Shift+Tab`). A count presses it that many times in a row (1 to 100); each press is a real key event, so the browser moves the focus as it would for a person.
 
 Combine with focus assertions:
 
 ```gherkin
 Scenario: Tab order is correct
   Given I am on "/login"
-   And I focus on the element "body"
-  When I press the "Tab" key
-  Then the focused element should match "#email"
-  When I press the "Tab" key
+   And I focus on the element "#email"
+  When I press the key "Tab"
   Then the focused element should match "#password"
-  When I press the "Tab" key
+  When I press the key "Tab" 2 times
   Then the focused element should match "button[type=submit]"
+  When I press the keys "Shift+Tab" 3 times
+  Then the focused element should match "#email"
 ```
 
 ## System preferences

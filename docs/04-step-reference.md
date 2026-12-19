@@ -594,6 +594,8 @@ This index lists every public step grouped by source file, with one Gherkin exam
 - *^(I |we )*press the key "([^"]*)" on the element "([^"]*)"$*  ·  Example: `When I press the key "Enter" on the element "#search"`
 - *^(I |we )*press the keys "([^"]*)"$*  ·  Example: `When I press the keys "Control+a"`
 - *^(I |we )*press the keys "([^"]*)" on the element "([^"]*)"$*  ·  Example: `When I press the keys "Control+a" on the element "#editor"`
+- *^(I |we )*press the (key|keys) "([^"]*)" (\d+) times?$*  ·  Example: `When I press the key "Tab" 3 times` — 1 to 100 presses in a row, against whatever is focused at each press
+- *^(I |we )*press the (key|keys) "([^"]*)" (\d+) times? on the element "([^"]*)"$*  ·  Example: `When I press the key "ArrowDown" 3 times on the element "#country"`
 
 ### link.steps.js
 
