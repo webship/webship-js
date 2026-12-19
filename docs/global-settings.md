@@ -324,7 +324,8 @@ then fails.
 | `npm run test:firefox` | `BROWSER=firefox npm test`. |
 | `npm run test:webkit` | `BROWSER=webkit npm test`. |
 | `npm start` | Static dev server on port 8080 (`http-server examples`). |
-| `npm run generate-reports` | Manually rebuild the HTML report from the JSON output. |
+| `npm run generate-reports` | Manually rebuild the HTML report from the JSON output (HTML only). |
+| `npm run generate-reports -- --format all` | The HTML report and the PDF report (`tests/reports/cucumber_report.pdf`); `--format pdf` for the PDF only. |
 
 ---
 
