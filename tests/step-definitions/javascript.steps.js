@@ -28,7 +28,7 @@
 // names in parameters.javascript.redact. The ignore pattern and the checks
 // read the entries with their secrets hidden.
 
-const { Before, After, Then } = require('@cucumber/cucumber');
+const { Before, After, When, Then } = require('@cucumber/cucumber');
 const assert = require('assert');
 const { onNewPage, redactSecrets, setRedaction } = require('./webship');
 
@@ -252,6 +252,41 @@ Then(/^JavaScript errors should not match "([^"]*)"$/, function (pattern) {
   const errs = (this._jsErrors || []).filter((e) => matches(re, e));
   if (errs.length === 0) return;
   assert.fail(`JavaScript errors matched /${pattern}/:\n${formatErrors(errs)}`);
+});
+
+/**
+ * Forget the JavaScript errors and warnings collected so far: the scenario
+ * starts over from here. Use it after a step that logs an error on purpose
+ * (a failure the scenario provokes and checks), so the checks that follow,
+ * and the report at the end of the scenario in every mode, read only what
+ * comes after it. A check made before it ("there should be no JavaScript
+ * errors", "JavaScript errors should not match") no longer covers what comes
+ * after: the end-of-scenario report reads it again.
+ *
+ * Clear after checking the deliberate failure, never before, so the error is
+ * still on record while the scenario looks at how the page handled it.
+ *
+ * Example #1: When I clear the recorded JavaScript errors
+ * Example #2: Then ".error-banner" should be visible within 3 seconds
+ *               When I clear the recorded JavaScript errors
+ *               And I press "Try again"
+ *               Then there should be no JavaScript errors
+ * Example #3: And we clear the recorded JavaScript errors
+ * Example #4: Given I am on "/checkout"
+ *               And the URL "**\/api/payment" returns status 500 with body "Internal Server Error"
+ *               When I press "Place order"
+ *               Then I should see "The payment failed"
+ *               When I clear the recorded JavaScript errors
+ * Example #5: When I clear the recorded JavaScript errors
+ *               Then print JavaScript errors
+ *
+ */
+When(/^(I |we )*clear the recorded JavaScript errors$/, function (pronoun) {
+  // Emptied in place: a pack or a project hook may hold the list.
+  if (Array.isArray(this._jsErrors)) this._jsErrors.length = 0;
+  else this._jsErrors = [];
+  this._jsErrorsAsserted = false;
+  this._jsHandledKinds = new Set();
 });
 
 /**

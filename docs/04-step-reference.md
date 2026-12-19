@@ -244,8 +244,11 @@ Then there should be no JavaScript errors
 Then there should be no JavaScript errors
 Then there should be no JavaScript warnings
 Then JavaScript errors should not match "TypeError"
+When I clear the recorded JavaScript errors
 Then print JavaScript errors
 ```
+
+`I clear the recorded JavaScript errors` forgets the errors and warnings recorded so far, after a step that logs one on purpose: the checks after it and the report at the end of the scenario (in `fail` mode too) read only what comes next. A check made before the clear no longer covers what comes after it. Clear after checking the deliberate failure, not before.
 
 Errors are always tracked (page errors + matched console levels). At scenario end the collector reports per the active **mode**:
 
@@ -586,6 +589,7 @@ This index lists every public step grouped by source file, with one Gherkin exam
 - *^there should be no JavaScript errors$*  ·  Example: `Then there should be no JavaScript errors`
 - *^there should be no JavaScript warnings$*  ·  Example: `Then there should be no JavaScript warnings`
 - *^JavaScript errors should not match "([^"]*)"$*  ·  Example: `Then JavaScript errors should not match "TypeError"`
+- *^(I |we )*clear the recorded JavaScript errors$*  ·  Example: `When I clear the recorded JavaScript errors`
 - *^print JavaScript errors$*  ·  Example: `Then print JavaScript errors`
 
 ### keyboard.steps.js

@@ -7,7 +7,9 @@
 // error or console.error), "there should be no JavaScript warnings" counts
 // warnings only, and what a check did not read is still reported at the end
 // of the scenario: a warning after the errors check, an error after the
-// warnings check.
+// warnings check. "I clear the recorded JavaScript errors" forgets what came
+// before it, for the checks and for the report, and what comes after it is
+// checked and reported again.
 //
 // The page is the blank page of the browser: no server is needed.
 //
@@ -41,6 +43,10 @@ const scenarios = [
   ['An error is not a warning', 'Given the page logs an error\n    Then there should be no JavaScript warnings', 'passed', 'passed', 'Check error'],
   ['@js-fail A warning still fails a scenario in fail mode', 'Given the page logs a warning\n    Then there should be no JavaScript errors', 'passed', 'failed', null],
   ['@js-fail An error still fails a scenario in fail mode', 'Given the page logs an error\n    Then there should be no JavaScript warnings', 'passed', 'failed', null],
+  ['Clearing forgets the errors before it', 'Given the page logs an error\n    When I clear the recorded JavaScript errors\n    Then there should be no JavaScript errors', 'passed', 'passed', null],
+  ['@js-fail Clearing forgets the errors for the report in fail mode', 'Given the page logs an error\n    And the page logs a warning\n    When I clear the recorded JavaScript errors', 'passed', 'passed', null],
+  ['@js-fail An error after clearing still fails a scenario in fail mode', 'Given the page logs a warning\n    Then JavaScript errors should not match "refused"\n    When I clear the recorded JavaScript errors\n    And the page logs an error', 'passed', 'failed', null],
+  ['A warning after clearing is still reported', 'Given the page logs an error\n    When I clear the recorded JavaScript errors\n    And the page logs a warning\n    Then there should be no JavaScript errors', 'passed', 'passed', 'Check warning'],
 ];
 fs.writeFileSync(feature, ['Feature: JavaScript errors and warnings', ''].concat(scenarios.map(([name, body]) => {
   const tag = name.startsWith('@') ? name.split(' ')[0] : '';
