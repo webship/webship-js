@@ -45,3 +45,19 @@ Feature: JavaScript errors of the page
      When I press "Throw an error"
      Then I should see "An error was thrown"
       And there should be no JavaScript errors
+
+  # The page throws on purpose, the scenario checks how it showed it, then
+  # clears the recorded errors: "@js-fail" fails the scenario at its end if
+  # the clear left the error on record, or if a new one came after it.
+  @js-fail
+  Scenario: The errors recorded before a clear are forgotten, the ones after it are checked
+    Given I am on "/javascript-errors.html"
+     When I press "Throw an error"
+     Then I should see "An error was thrown"
+      And JavaScript errors should not match "TypeError"
+     When I clear the recorded JavaScript errors
+     Then there should be no JavaScript errors
+      And JavaScript errors should not match "Demo failure"
+     When I press "Log a warning"
+     Then I should see "A warning was logged"
+      And there should be no JavaScript errors

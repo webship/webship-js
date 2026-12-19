@@ -51,6 +51,16 @@ Explicit assertion at any point:
 Then there should be no JavaScript errors
 ```
 
+After a step that logs an error on purpose, check how the page handled it, then forget what was recorded so far; the checks after it, and the report at the end of the scenario, read only what comes next:
+
+```gherkin
+When I press "Place order"
+Then ".error-banner" should be visible within 3 seconds
+When I clear the recorded JavaScript errors
+ And I press "Try again"
+Then there should be no JavaScript errors
+```
+
 ## HTML / PDF report
 
 After every run, `tests/reports/cucumber_report.html` is regenerated. Open it for a clickable summary of features, scenarios, durations, screenshots, and per-step output.
