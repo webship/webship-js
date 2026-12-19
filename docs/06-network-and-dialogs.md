@@ -39,6 +39,17 @@ Then a POST request to "**/api/checkout" should have been made
 
 The matcher converts `*` to `.*` so URL patterns stay BDD-friendly.
 
+To count the requests, not only see that one went out, say how many: exactly that many, no more and no fewer. The check for a double submit:
+
+```gherkin
+Given I start recording network requests
+When I double-click on "#save"
+Then exactly 1 POST request to "/api/save" should have been made
+ And exactly 0 requests to "**/tracking" should have been made
+```
+
+The method is optional (`exactly 3 requests to "*.woff2"`). The step is web-first: it waits up to 5 seconds for the count to be reached and for the page to settle, so a late second request is counted too. It fails when recording did not start before the action, and when the count differs, listing the matching requests.
+
 ## Browser dialogs
 
 Native `alert`/`confirm`/`prompt` dialogs block tests until handled. Attach a handler **before** the action that triggers the dialog:

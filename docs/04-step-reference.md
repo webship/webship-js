@@ -133,7 +133,11 @@ Given the network is online
 Given I start recording network requests
 Then a GET request to "**/api/users" should have been made
 Then no request to "**/tracking" should have been made
+Then exactly 1 POST request to "/api/save" should have been made
+Then exactly 2 requests to "**/api/items*" should have been made
 ```
+
+The count step waits up to 5 s for the count to be reached and for the page to settle, then wants exactly that many (a double submit sends 2). Recording must start before the action.
 
 ## Browser dialogs
 
@@ -630,6 +634,7 @@ This index lists every public step grouped by source file, with one Gherkin exam
 - *^a request to "([^"]*)" should have been made$*  ·  Example: `Then a request to "**\/api/users" should have been made`
 - *^a (GET|POST|PUT|PATCH|DELETE) request to "([^"]*)" should have been made$*  ·  Example: `Then a GET request to "**\/api/users" should have been made`
 - *^no request to "([^"]*)" should have been made$*  ·  Example: `Then no request to "**\/tracking" should have been made`
+- *^exactly (\d+) (?:(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) )?requests? to "([^"]*)" should have been made$*  ·  Example: `Then exactly 1 POST request to "/api/save" should have been made`
 
 ### path.steps.js
 

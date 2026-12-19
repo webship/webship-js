@@ -19,6 +19,12 @@
   <button type="button" id="send-feedback">Send feedback</button>
   <p id="feedback-status">Not sent yet</p>
 
+  <h2>Note</h2>
+  <p>The Save button is turned off once it is pressed; Save without a guard is not.</p>
+  <button type="button" id="save-note">Save</button>
+  <button type="button" id="save-note-unguarded">Save without a guard</button>
+  <p id="save-status">Not saved yet</p>
+
   <h2>Connection</h2>
   <p id="connection"></p>
 
@@ -73,6 +79,31 @@
         .catch(function () {
           show('feedback-status', 'The feedback request failed');
         });
+    });
+
+    function saveNote(button) {
+      show('save-status', 'Saving the note');
+      return window.fetch('api/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note: 'A note from Webship' })
+      })
+        .then(function (response) {
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          show('save-status', 'Note saved');
+        })
+        .catch(function () {
+          show('save-status', 'The note was not saved');
+        });
+    }
+
+    document.getElementById('save-note').addEventListener('click', function () {
+      this.disabled = true;
+      saveNote();
+    });
+
+    document.getElementById('save-note-unguarded').addEventListener('click', function () {
+      saveNote();
     });
 
     window.addEventListener('online', showConnection);

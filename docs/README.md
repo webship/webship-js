@@ -2,7 +2,7 @@
 
 Webship-js is a BDD-first browser-automation harness built on Playwright + Cucumber-js. Feature files in plain Gherkin; selectors that survive redesigns; smart waits that never sleep.
 
-**430 built-in steps** across **36 step files**. **580 example scenarios / 2,868 step executions** in the bundled suite, all green in the CI run on Chromium.
+**431 built-in steps** across **36 step files**. **580 example scenarios / 2,868 step executions** in the bundled suite, all green in the CI run on Chromium.
 
 ## Reading order
 
@@ -95,7 +95,7 @@ webship-js/
 │       ├── metatag.steps.js             (3)   # description / keywords / OG / Twitter
 │       ├── modal.steps.js               (9)   # HTML modal visibility / content / interactions
 │       ├── navigation.steps.js         (11)   # homepage / paths / history / URL assertions
-│       ├── network.steps.js            (10)   # route stubs / mocks / delays / offline
+│       ├── network.steps.js            (11)   # route stubs / mocks / delays / offline / request counts
 │       ├── path.steps.js                (8)   # URL path / query / fragment
 │       ├── response.steps.js            (4)   # response header inspection
 │       ├── responsive.steps.js          (7)   # named breakpoints + explicit viewport + media emulation
