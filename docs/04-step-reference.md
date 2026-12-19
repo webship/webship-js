@@ -223,6 +223,21 @@ When I stop emulating media
 
 The page then matches its CSS media queries and `window.matchMedia()` as if the visitor's system asked for it (Playwright's `page.emulateMedia()`). The emulation lasts for the rest of the scenario, adds up (a later step changes only what it names) and goes on with a browser context a step replaces. Emulate before `I am on "..."` to test the first paint, or on an open page to test how it follows the change; check the result with a web-first step (`"html" should have attribute "data-theme" with value "dark"`, `"nav" should be hidden`), which waits for the page to react. A value it cannot emulate fails at once, listing the ones it can.
 
+## Images
+
+```
+Then there should be no broken images
+Then there should be no broken images in "#gallery"
+```
+
+A broken image is an `<img>` the browser could not load or decode (a missing file, a wrong path, a file that is not an image): it ends with a natural width of 0. The step waits up to 5 s for the images to finish loading, then lists the broken ones with their address and alt text; an image still loading after 5 s counts as broken. An `<img>` without an address and a lazy image out of the viewport that the browser has not loaded yet are left out (scroll to it first). CSS background images are not read. With the JavaScript-error check and the accessibility audit, it makes the health block of a scenario:
+
+```gherkin
+Then there should be no JavaScript errors
+ And there should be no broken images
+ And the page should pass an accessibility audit at level "AA"
+```
+
 ## JS errors
 
 ```
@@ -409,6 +424,8 @@ This index lists every public step grouped by source file, with one Gherkin exam
 - *^(the )*"([^"]*)?" link should contain "([^"]*)?" by( its)*(?: "([^"]*)?")* (attribute|attr)$*  ·  Example: `Then the "#about-us-id" link should contain "about" by attr`
 - *^(the )*response should( not)* contain "([^"]*)?"$*  ·  Example: `Then the response should contain "Welcome visitor"`
 - *^(the )*response status code should( not)* be (\d+)$*  ·  Example: `Then the response status code should be 200`
+- *^there should be no broken images$*  ·  Example: `Then there should be no broken images`
+- *^there should be no broken images in "([^"]*)"$*  ·  Example: `Then there should be no broken images in "#gallery"`
 
 ### auth.steps.js
 

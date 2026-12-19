@@ -2,7 +2,8 @@
 
 // All page-level assertion step definitions live here:
 // see / not see text, in element, in row, link href, response body, response
-// status code, element existence, CSS property, regex matching, count.
+// status code, element existence, CSS property, regex matching, count,
+// broken images.
 //
 // Field-level (checkbox/radio/field-contains) assertions live in field.steps.js.
 // URL/path assertions live in navigation.steps.js.
@@ -624,4 +625,113 @@ Then(/^(the )*response status code should( not)* be (\d+)$/, async function (the
       hint: 'the step reads the status of the document the browser shows now.',
     });
   }
+});
+
+// ---------------------------------------------------------------------------
+// Broken images
+// ---------------------------------------------------------------------------
+
+/**
+ * Read the images of the page, or of the elements a selector matches, in the
+ * page: the ones that have an address and are not a lazy image out of the
+ * viewport the browser has not loaded, with whether each finished loading and whether it
+ * loaded a picture (a broken image finishes with a natural width of 0).
+ *
+ * @param {string|null} scope - CSS selector, or null for the whole page.
+ * @returns {{matched: number, images: Array<{src: string, alt: string, complete: boolean, broken: boolean}>}}
+ */
+function readImages(scope) {
+  const roots = scope ? Array.from(document.querySelectorAll(scope)) : [document];
+  const seen = new Set();
+  const images = [];
+  for (const root of roots) {
+    const found = root instanceof HTMLImageElement ? [root] : Array.from(root.querySelectorAll('img'));
+    for (const img of found) {
+      if (seen.has(img)) continue;
+      seen.add(img);
+      const src = img.currentSrc || img.getAttribute('src') || '';
+      if (!src.trim()) continue;
+      if (!img.complete && img.loading === 'lazy') {
+        // A lazy image out of the viewport has not been asked for yet.
+        const box = img.getBoundingClientRect();
+        if (box.bottom < 0 || box.top > window.innerHeight || box.right < 0 || box.left > window.innerWidth) continue;
+      }
+      images.push({ src, alt: img.getAttribute('alt') || '', complete: img.complete, broken: img.complete && img.naturalWidth === 0 });
+    }
+  }
+  return { matched: roots.length, images };
+}
+
+async function checkNoBrokenImages(world, scope) {
+  const page = world.page;
+  const where = scope ? ` in "${scope}"` : '';
+  const deadline = Date.now() + 5000;
+  let seen;
+  for (;;) {
+    try { seen = await page.evaluate(readImages, scope || null); }
+    catch (e) {
+      throw failure(page, `Could not read the images${where}.`, {
+        found: excerpt(e && e.message, 160),
+        hint: scope ? `check that "${scope}" is a valid CSS selector.` : 'the page may still be navigating; open it first.',
+      });
+    }
+    if (scope && seen.matched === 0) {
+      if (Date.now() >= deadline) {
+        throw failure(page, `No element matches "${scope}", so its images cannot be checked.`, { hint: `check the selector "${scope}" on this page.` });
+      }
+    } else if (seen.images.every((img) => img.complete) || Date.now() >= deadline) break;
+    await page.waitForTimeout(100);
+  }
+  const broken = seen.images.filter((img) => img.broken || !img.complete);
+  if (broken.length === 0) return;
+  const list = broken.slice(0, 10).map((img) => `${img.src}${img.alt ? ` ("${excerpt(img.alt, 60)}")` : ''}${img.complete ? '' : ' (still loading after 5 seconds)'}`)
+    .join(', ') + (broken.length > 10 ? `, and ${broken.length - 10} more` : '');
+  throw failure(page, `Expected no broken images${where}, found ${broken.length} of ${seen.images.length}.`, {
+    found: list,
+    hint: 'open each address: a broken image is one the browser could not load or decode (a missing file, a wrong path, a file that is not an image).',
+  });
+}
+
+/**
+ * Assert that no image of the page is broken: every `<img>` with an
+ * address loaded a picture. A broken image is one the browser could not load
+ * or decode; it ends with a natural width of 0.
+ *
+ * Web-first: it waits up to 5 seconds for the images to finish loading, so
+ * an image added or still on its way when the step starts is checked once it
+ * has loaded. An image still loading after 5 seconds counts as broken. An
+ * `<img>` without an address, and a lazy image (`loading="lazy"`) out of the
+ * viewport that the browser has not loaded yet, are left out: scroll to a
+ * lazy image first to check it. CSS background images are not read.
+ *
+ * Example #1: Then there should be no broken images
+ * Example #2: Given I am on "/products"
+ *               Then there should be no broken images
+ * Example #3: And there should be no broken images
+ * Example #4: When I scroll to the bottom of the page
+ *               Then there should be no broken images
+ * Example #5: Then there should be no JavaScript errors
+ *               And there should be no broken images
+ *
+ */
+Then(/^there should be no broken images$/, async function () {
+  await checkNoBrokenImages(this, null);
+});
+
+/**
+ * Assert that no image inside the elements a CSS selector matches (or the
+ * matched image itself) is broken. The same check as "there should be no
+ * broken images", for a part of the page; it waits up to 5 seconds for the
+ * selector to match.
+ *
+ * Example #1: Then there should be no broken images in "#gallery"
+ * Example #2: Then there should be no broken images in "main"
+ * Example #3: And there should be no broken images in ".product-card"
+ * Example #4: Then there should be no broken images in "header .logo"
+ * Example #5: When I press "Load more"
+ *               Then there should be no broken images in ".news-list"
+ *
+ */
+Then(/^there should be no broken images in "([^"]*)"$/, async function (scope) {
+  await checkNoBrokenImages(this, scope);
 });
