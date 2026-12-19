@@ -21,10 +21,16 @@
 //   4. default            'warn'
 //
 // Back-compat: @javascript → fail (legacy "always fail" tag). @js-errors → off.
+//
+// Secrets: the values of secret query parameters (api_key, access_token,
+// token, sig, …), of an Authorization header and of a Token="…" are replaced
+// with "…" as an entry is collected, and so are the path segments a project
+// names in parameters.javascript.redact. The ignore pattern and the checks
+// read the entries with their secrets hidden.
 
 const { Before, After, Then } = require('@cucumber/cucumber');
 const assert = require('assert');
-const { onNewPage } = require('./webship');
+const { onNewPage, redactSecrets, setRedaction } = require('./webship');
 
 const VALID_MODES = new Set(['warn', 'fail', 'off']);
 const DEFAULT_CONSOLE_LEVELS = ['error'];
@@ -130,12 +136,12 @@ function captureErrors(world, page) {
   if (!page || !settings || settings.mode === 'off') return;
   const levels = new Set(settings.levels);
   page.on('pageerror', (err) => {
-    world._jsErrors.push({ type: 'pageerror', message: String(err && err.message || err) });
+    world._jsErrors.push({ type: 'pageerror', message: redactSecrets(String(err && err.message || err)) });
   });
   page.on('console', (msg) => {
     if (levels.has(msg.type())) {
       const where = typeof msg.location === 'function' ? msg.location() : null;
-      world._jsErrors.push({ type: `console.${msg.type()}`, message: msg.text(), url: (where && where.url) || '' });
+      world._jsErrors.push({ type: `console.${msg.type()}`, message: redactSecrets(msg.text()), url: redactSecrets((where && where.url) || '') });
     }
   });
 }
@@ -148,6 +154,9 @@ onNewPage((world, page) => {
 });
 
 Before(function (scope) {
+  // Secrets are hidden as the entries are collected, so no path out of the
+  // list (the report, the checks, a pack that reads it) carries them.
+  setRedaction(((this.parameters && this.parameters.javascript) || {}).redact);
   this._jsErrors = [];
   this._jsErrorsAsserted = false;
   this._jsSettings = resolveSettings(this, scope);

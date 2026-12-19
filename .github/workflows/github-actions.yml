@@ -82,6 +82,8 @@ jobs:
 
       - name: Check that the error capture keeps each console message's address
         run: npm run test:js-error-addresses
+      - name: Check that secrets stay out of the reports
+        run: npm run test:redaction
 
       - name: Check that only a failed step leaves a failure screenshot
         run: npm run test:screenshots

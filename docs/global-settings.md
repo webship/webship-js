@@ -218,6 +218,7 @@ javascript: {
   ignore: '',                    // WEBSHIP_JS_ERROR_IGNORE — regex of messages to drop (a console message: its text, or "<text> @ <address>")
   beforeScenario: false,         // WEBSHIP_JS_ERROR_BEFORE — snapshot pre-existing errors
   afterScenario: true,           // WEBSHIP_JS_ERROR_AFTER — report at scenario end
+  redact: [],                    // more secrets to hide: query parameter names, { path: '<pattern>' }
 }
 ```
 
@@ -239,6 +240,16 @@ javascript: {
   ignore: '\\(Not Found\\) @ https?://[^/]+/vite\\.svg$',
 }
 ```
+
+Secrets stay out of the output and the reports. As an entry is collected, the values of the secret query parameters (`api_key`, `apikey`, `api-key`, `access_token`, `refresh_token`, `id_token`, `token`, `x-emby-token`, `auth`, `key`, `sig`, `signature`, `password`, `client_secret`, in any letter case), of an `Authorization: Bearer …` or `Basic …` value and of a `Token="…"` are replaced with `…`. The `Page:` line of a failure is hidden the same way. `redact` adds an app's own parameter names, and the path segments that are secrets (a password-reset link), as a pattern whose first group is the secret:
+
+```js
+javascript: {
+  redact: ['X-Plex-Token', { path: '/passwords/([^/]+)/edit' }],
+}
+```
+
+`ignore` and the checks read the entries with their secrets hidden.
 
 ---
 
