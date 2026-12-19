@@ -206,6 +206,19 @@ Then the focused element should match "selector"
 Then the focused element should be labeled "..."
 ```
 
+## Media emulation
+
+```
+When I emulate "prefers-color-scheme: dark"      # light | dark | no-preference
+When I emulate "prefers-reduced-motion: reduce"  # reduce | no-preference
+When I emulate "prefers-contrast: more"          # more | no-preference
+When I emulate "forced-colors: active"           # active | none
+When I emulate "print"                           # the media type: print | screen
+When I stop emulating media
+```
+
+The page then matches its CSS media queries and `window.matchMedia()` as if the visitor's system asked for it (Playwright's `page.emulateMedia()`). The emulation lasts for the rest of the scenario, adds up (a later step changes only what it names) and goes on with a browser context a step replaces. Emulate before `I am on "..."` to test the first paint, or on an open page to test how it follows the change; check the result with a web-first step (`"html" should have attribute "data-theme" with value "dark"`, `"nav" should be hidden`), which waits for the page to react. A value it cannot emulate fails at once, listing the ones it can.
+
 ## JS errors
 
 ```
@@ -643,6 +656,8 @@ This index lists every public step grouped by source file, with one Gherkin exam
 - *^(I |we )*set the viewport width to (\d+)$*  ·  Example: `When I set the viewport width to 1200`
 - *^(I |we )*set the viewport height to (\d+)$*  ·  Example: `When I set the viewport height to 800`
 - *^(I |we )*set the viewport to (\d+) by (\d+)$*  ·  Example: `When I set the viewport to 1200 by 800`
+- *^(I |we )*emulate "([^"]*)"$*  ·  Example: `When I emulate "prefers-color-scheme: dark"`
+- *^(I |we )*stop emulating media$*  ·  Example: `When I stop emulating media`
 
 ### rest.steps.js
 

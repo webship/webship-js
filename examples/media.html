@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Media emulation - Webship Testing</title>
+  <style>
+    @media print {
+      nav, .no-print { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .spinner { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <nav><a href="index.html">Home</a> <a href="about-us.html">About us</a></nav>
+  <main>
+    <h1>Media emulation</h1>
+    <p>The page reads what the system asks for, and says what it read.</p>
+    <p id="colour-scheme"></p>
+    <p id="motion"></p>
+    <p id="contrast"></p>
+    <p id="forced-colours"></p>
+    <p id="media-type"></p>
+    <p class="no-print">This line is not printed.</p>
+  </main>
+  <script>
+    var queries = [
+      ['(prefers-color-scheme: dark)', function (on) {
+        document.documentElement.setAttribute('data-theme', on ? 'dark' : 'light');
+        document.getElementById('colour-scheme').textContent = on ? 'Dark colour scheme' : 'Light colour scheme';
+      }],
+      ['(prefers-reduced-motion: reduce)', function (on) {
+        document.documentElement.setAttribute('data-motion', on ? 'reduced' : 'full');
+        document.getElementById('motion').textContent = on ? 'Reduced motion' : 'Full motion';
+      }],
+      ['(prefers-contrast: more)', function (on) {
+        document.body.classList.toggle('contrast-more', on);
+        document.getElementById('contrast').textContent = on ? 'More contrast' : 'Usual contrast';
+      }],
+      ['(forced-colors: active)', function (on) {
+        document.getElementById('forced-colours').textContent = on ? 'Forced colours' : 'Own colours';
+      }],
+      ['print', function (on) {
+        document.getElementById('media-type').textContent = on ? 'Print media' : 'Screen media';
+      }]
+    ];
+    queries.forEach(function (entry) {
+      var list = window.matchMedia(entry[0]);
+      entry[1](list.matches);
+      list.addEventListener('change', function (event) { entry[1](event.matches); });
+    });
+  </script>
+</body>
+</html>
