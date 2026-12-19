@@ -1,6 +1,6 @@
 'use strict';
 
-const { friendly, onNewPage } = require('./webship');
+const { friendly, failure, smartSettle, onNewPage } = require('./webship');
 
 // Network interception and mocking via Playwright's `page.route()` API.
 //
@@ -287,4 +287,51 @@ Then(/^no request to "([^"]*)" should have been made$/, function (urlPattern) {
   catch (e) { throw friendly({ action: `match URL pattern "${urlPattern}"`, cause: e, hint: "URL pattern must be a valid regex or glob; check for unmatched brackets." }); }
   const found = this._requestLog.some((r) => re.test(r.url));
   assert.ok(!found, `Did not expect any request matching "${urlPattern}".`);
+});
+
+/**
+ * Assert how many recorded requests match a URL pattern, and a method when
+ * one is named: exactly N, no more and no fewer. The check for a double
+ * submit: a Save button pressed twice must send one request.
+ *
+ * Web-first: it waits (up to 5 seconds) for the page's requests to go out
+ * and for N to be reached, then for the page to settle, so a late second
+ * request is counted, then compares. Recording must have started before the
+ * action under test (`Given I start recording network requests`); the count
+ * covers every request since then.
+ *
+ * Example #1: Given I start recording network requests
+ *               When I double-click on "#save"
+ *               Then exactly 1 POST request to "/api/save" should have been made
+ * Example #2: Then exactly 1 POST request to "**\/api/track" should have been made
+ * Example #3: Then exactly 2 GET requests to "**\/api/items?page=*" should have been made
+ * Example #4: Then exactly 3 requests to "*.woff2" should have been made
+ * Example #5: Then exactly 0 requests to "**\/tracking" should have been made
+ *
+ */
+Then(/^exactly (\d+) (?:(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) )?requests? to "([^"]*)" should have been made$/, async function (countText, method, urlPattern) {
+  const wanted = parseInt(countText, 10);
+  const what = `${method ? method + ' ' : ''}request${wanted === 1 ? '' : 's'} to "${urlPattern}"`;
+  if (!this._requestLog) {
+    throw failure(this.page, `Cannot count the ${method ? method + ' ' : ''}requests to "${urlPattern}": the requests are not being recorded.`, {
+      hint: 'add "Given I start recording network requests" before the action that sends them.',
+    });
+  }
+  let re;
+  try { re = new RegExp(urlPattern.replace(/\*/g, '.*')); }
+  catch (e) { throw friendly({ action: `match URL pattern "${urlPattern}"`, cause: e, hint: 'URL pattern must be a valid regex or glob; check for unmatched brackets.' }); }
+  const matching = () => this._requestLog.filter((r) => (!method || r.method === method) && re.test(r.url));
+  await smartSettle(this.page, 1500);
+  const deadline = Date.now() + 5000;
+  while (matching().length < wanted && Date.now() < deadline) await this.page.waitForTimeout(100);
+  await smartSettle(this.page, 1500);
+  const found = matching();
+  if (found.length === wanted) return;
+  const list = found.slice(0, 10).map((r) => `${r.method} ${r.url}`).join(', ') + (found.length > 10 ? `, and ${found.length - 10} more` : '');
+  throw failure(this.page, `Expected exactly ${wanted} ${what}, found ${found.length}.`, {
+    found: found.length ? list : 'no matching request',
+    hint: found.length > wanted
+      ? 'the page sent the request more than once: check that the control is disabled, or the handler debounced, after the first action.'
+      : `check the URL pattern and the method, and that recording started before the action; ${this._requestLog.length} request(s) were recorded in all.`,
+  });
 });

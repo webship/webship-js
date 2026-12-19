@@ -78,3 +78,36 @@ Feature: Network mocking, blocking, delaying, offline mode and request assertion
     And a POST request to "**/api/feedback" should have been made
     And a request to "**/api/feedback" should have been made
     And no request to "**/api/tracking" should have been made
+
+  Scenario: The recorded requests are counted, with and without their method
+    Given I am on "/network.html"
+    And the URL "**/api/feedback" returns the JSON:
+      """
+      {"message": "Thank you from Webship"}
+      """
+    And I start recording network requests
+    When I press "Load article"
+    Then "#article-status" should have text "Article loaded" within 10 seconds
+    When I press "Send feedback"
+    Then "#feedback-status" should have text "Feedback answer: Thank you from Webship" within 10 seconds
+    When I press "Send feedback"
+    Then exactly 1 GET request to "**/example-api.json" should have been made
+    And exactly 2 POST requests to "**/api/feedback" should have been made
+    And exactly 2 requests to "/api/feedback" should have been made
+    And exactly 0 GET requests to "**/api/feedback" should have been made
+    And exactly 0 requests to "**/api/tracking" should have been made
+
+  Scenario: A guarded Save button pressed twice sends one request
+    Given I am on "/network.html"
+    And the URL "**/api/save" returns status 200 with body "{}"
+    And I start recording network requests
+    When I double-click on "#save-note"
+    Then exactly 1 POST request to "/api/save" should have been made
+    And "#save-status" should have text "Note saved"
+
+  Scenario: A Save button without a guard pressed twice sends two requests
+    Given I am on "/network.html"
+    And the URL "**/api/save" returns status 200 with body "{}"
+    And I start recording network requests
+    When I double-click on "#save-note-unguarded"
+    Then exactly 2 POST requests to "/api/save" should have been made
