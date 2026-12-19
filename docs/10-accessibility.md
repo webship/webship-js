@@ -91,6 +91,33 @@ Scenario: Tab order is correct
   Then the focused element should match "button[type=submit]"
 ```
 
+## System preferences
+
+A visitor's system can ask for a dark colour scheme, reduced motion, more contrast or forced colours. Emulate it and check that the page follows:
+
+```gherkin
+@preferences
+Scenario: Reduced motion turns the animations off
+  Given I emulate "prefers-reduced-motion: reduce"
+  When I am on "/"
+  Then "html" should have attribute "data-motion" with value "reduced"
+
+@preferences
+Scenario: More contrast applies the contrast styles
+  Given I am on "/"
+  When I emulate "prefers-contrast: more"
+  Then "body" should have class "contrast-more" within 1 second
+
+@preferences
+Scenario: The print view leaves the navigation out
+  Given I am on "/"
+  When I emulate "print"
+  Then "nav" should be hidden
+   And "main" should be visible
+```
+
+`I emulate "..."` takes `prefers-color-scheme: light|dark|no-preference`, `prefers-reduced-motion: reduce|no-preference`, `prefers-contrast: more|no-preference`, `forced-colors: active|none`, or the media type `print` / `screen`; `I stop emulating media` gives the browser's own settings back. See [Media emulation](04-step-reference.md#media-emulation).
+
 ## WCAG hygiene probes
 
 Lightweight checks that map to specific WCAG criteria. No axe-core required.
