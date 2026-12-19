@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Images - Webship Testing</title>
+</head>
+<body>
+  <h1>Images</h1>
+
+  <section id="gallery">
+    <h2>Gallery</h2>
+    <img src="images/blue-square.png" alt="A blue square">
+    <img src="images/blue-square.png?size=large" alt="A large blue square" width="64" height="64">
+    <picture>
+      <source srcset="images/blue-square.png?in=picture" type="image/png">
+      <img src="images/blue-square.png" alt="A blue square in a picture">
+    </picture>
+    <img alt="An image whose address the page sets later">
+  </section>
+
+  <section id="news">
+    <h2>News</h2>
+    <button type="button" id="show-news">Show the news</button>
+    <div id="news-list"></div>
+  </section>
+
+  <div style="height: 10000px"></div>
+  <section id="footer-images">
+    <img src="images/missing-lazy-photo.jpg" loading="lazy" alt="A lazy photo far down the page">
+  </section>
+
+  <script>
+    document.getElementById('show-news').addEventListener('click', function () {
+      var img = document.createElement('img');
+      img.src = 'images/missing-photo.jpg';
+      img.alt = 'A photo that is not on the server';
+      document.getElementById('news-list').appendChild(img);
+    });
+  </script>
+</body>
+</html>
