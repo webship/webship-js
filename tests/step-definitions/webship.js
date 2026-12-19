@@ -923,6 +923,7 @@ function friendly(input, cause) {
   } else {
     body = String(input);
   }
+  body = redactSecrets(body);
   const e = new Error(body);
   e.stack = body;
   return e;
@@ -1046,6 +1047,60 @@ async function setChecked(loc, wanted, options) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Secrets in what a run prints
+// ---------------------------------------------------------------------------
+
+// The names of the query parameters whose value is a secret, matched without
+// regard to case. A project adds its own in `javascript.redact`.
+const SECRET_PARAMS = ['api_key', 'apikey', 'api-key', 'access_token', 'refresh_token', 'id_token', 'token', 'x-emby-token', 'auth', 'key', 'sig', 'signature', 'password', 'client_secret'];
+const REDACTED = '…';
+const escapeRe = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const redaction = { params: SECRET_PARAMS.slice(), paths: [] };
+
+/**
+ * Set what a run hides on top of the known secret query parameters: the
+ * `javascript.redact` list of the worldParameters. An entry is the name of a
+ * query parameter ("X-Plex-Token"), or `{ path: <RegExp or its source> }`, an
+ * address pattern whose first group is a secret path segment
+ * (`{ path: '/passwords/([^/]+)/edit' }`).
+ *
+ * @param {Array<string|{path: RegExp|string}>} [entries]
+ */
+function setRedaction(entries) {
+  redaction.params = SECRET_PARAMS.slice();
+  redaction.paths = [];
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    if (typeof entry === 'string' && entry.trim()) redaction.params.push(entry.trim());
+    else if (entry && entry.path) {
+      try { redaction.paths.push(entry.path instanceof RegExp ? entry.path : new RegExp(entry.path)); }
+      catch { /* not a pattern: left out */ }
+    }
+  }
+}
+
+/**
+ * Hide the secrets of a text before it is printed or stored in a report: the
+ * values of the secret query parameters, of an `Authorization` header
+ * (`Bearer …`, `Basic …`) and of a `Token="…"`, and the secret path segments
+ * the project named.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+function redactSecrets(text) {
+  if (typeof text !== 'string' || !text) return text;
+  const names = redaction.params.map(escapeRe).join('|');
+  let out = text.replace(new RegExp(`([?&;#])(${names})=([^&#\\s'"<>]+)`, 'gi'), `$1$2=${REDACTED}`);
+  out = out.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/g, `$1 ${REDACTED}`);
+  out = out.replace(/\b(Token|token)="[^"]+"/g, `$1="${REDACTED}"`);
+  for (const re of redaction.paths) {
+    const global = new RegExp(re.source, re.flags.includes('g') ? re.flags : `${re.flags}g`);
+    out = out.replace(global, (whole, secret) => (secret ? whole.replace(secret, REDACTED) : whole));
+  }
+  return out;
+}
+
 /**
  * Build the failure of an assertion for a tester: what was looked for, what
  * was found, the address of the page and a hint. No call log, no stack.
@@ -1069,6 +1124,8 @@ function failure(page, message, details) {
 }
 
 module.exports = {
+  redactSecrets,
+  setRedaction,
   smartSettle,
   pollPage,
   pageClockOffset,
