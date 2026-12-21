@@ -11,42 +11,7 @@
 // so this file never duplicates BBR plumbing.
 
 const { When } = require('@cucumber/cucumber');
-const { smartSettle, pollPage, pageClockOffset, waitForModalState, friendly, failure, excerpt, isTimeout, pageTextLocator } = require('./webship');
-
-// A step whose length the scenario gives ("I wait 2 minutes", "within 60
-// seconds") runs for that time, past the step timeout too (45 s,
-// WEBSHIP_STEP_TIMEOUT): its definition takes OWN_LENGTH, which sets no
-// cucumber time limit, and the step bounds itself with withinTimeLimit.
-const OWN_LENGTH = { timeout: -1 };
-
-// How long past its own length a step waits for a page that stopped answering.
-const TIME_LIMIT_MARGIN_MS = 15000;
-
-/**
- * Run the work of a step whose length the scenario gives, bounded by that
- * length plus a margin, so that a page that stopped answering ends the step
- * with a plain failure instead of hanging the run.
- *
- * @param {number} ms       - The length the scenario gave, in ms.
- * @param {string} what     - The step's work, for the failure ("The wait of 2 minutes").
- * @param {Function} work   - Returns the promise of the work.
- * @returns {Promise<*>} What the work returns.
- */
-async function withinTimeLimit(ms, what, work) {
-  const limit = ms + TIME_LIMIT_MARGIN_MS;
-  let timer;
-  const overdue = new Promise((resolve, reject) => {
-    timer = setTimeout(() => reject(friendly(
-      `${what} did not end: the page did not answer within ${Math.ceil(limit / 1000)} seconds.\n` +
-      '  Hint: a script of the page may never return; open the page in a browser to see it.'
-    )), limit);
-  });
-  try {
-    return await Promise.race([Promise.resolve().then(work), overdue]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
+const { smartSettle, pollPage, pageClockOffset, waitForModalState, friendly, failure, excerpt, isTimeout, pageTextLocator, OWN_LENGTH, withinTimeLimit } = require('./webship');
 
 // Settle the page for the length a wait step was given, past the step timeout too.
 function settleFor(world, ms, what) {

@@ -115,7 +115,7 @@ Everything shared lives here; every `*.steps.js` does
   wrappers and testers see a friendly message, not "function timed out".
   The 45 s in `cucumber.js` exists for the same reason; keep them aligned.
   A step whose length the scenario gives (`I wait 2 minutes`, `within N
-  seconds`) takes `OWN_LENGTH` from `wait.steps.js` (no cucumber limit)
+  seconds`) takes `OWN_LENGTH` from `webship.js` (no cucumber limit)
   and bounds itself with `withinTimeLimit` instead.
 * **The init script** (`smartWaitProbes`) installed via
   `context.addInitScript()` in `openContext()` — monkey-patches `fetch`,
@@ -154,7 +154,9 @@ Everything shared lives here; every `*.steps.js` does
   `formatRelativeDate`), and the error builders (`friendly`, `humanize`).
 * **Helpers for step packs** (exported, `docs/17-helpers-for-step-packs.md`):
   what a pack's own steps wait, click, type and read with — `waitBudget`
-  (the configured wait lengths of `worldParameters.timeouts`). Each one is
+  (the configured wait lengths of `worldParameters.timeouts`), `eventually`
+  (a value read in Node, waited for), `waitOut` (the one sanctioned wait,
+  for a delay the app requires), `OWN_LENGTH` and `withinTimeLimit`. Each one is
   web-first, takes its lengths from the configuration and fails through
   `failure()` / `friendly()`. `npm run test:helpers` holds their unit
   tests, and `tests/helpers-example/` is a project that runs a step of each

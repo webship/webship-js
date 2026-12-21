@@ -17,6 +17,9 @@ module.exports = {
     format: ['@cucumber/pretty-formatter', 'json:tests/reports/helpers-example.json'],
     worldParameters: Object.assign({}, base.worldParameters, {
       timeouts: { lookup: 5000, step: 8000, page: 30000 },
+      // The settings of the example pack: the time limit of the contact form
+      // of examples/helpers-wait.html, in ms.
+      helpersExample: { formTimeLimit: 3000 },
     }),
   }),
 };

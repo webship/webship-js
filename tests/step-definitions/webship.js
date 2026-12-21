@@ -1176,8 +1176,152 @@ function waitBudget(world, kind) {
   return Math.round(Math.min(length, ceiling));
 }
 
+// A step whose length the scenario gives ("I wait 2 minutes", "within 60
+// seconds") runs for that time, past the step timeout too (45 s,
+// WEBSHIP_STEP_TIMEOUT): its definition takes OWN_LENGTH, which sets no
+// cucumber time limit, and the step bounds itself with withinTimeLimit.
+const OWN_LENGTH = { timeout: -1 };
+
+// How long past its own length a step waits for a page that stopped answering.
+const TIME_LIMIT_MARGIN_MS = 15000;
+
+/**
+ * Run the work of a step whose length the scenario gives, bounded by that
+ * length plus a margin, so that a page that stopped answering ends the step
+ * with a plain failure instead of hanging the run.
+ *
+ * @param {number} ms       - The length the scenario gave, in ms.
+ * @param {string} what     - The step's work, for the failure ("The wait of 2 minutes").
+ * @param {Function} work   - Returns the promise of the work.
+ * @returns {Promise<*>} What the work returns.
+ */
+async function withinTimeLimit(ms, what, work) {
+  const limit = ms + TIME_LIMIT_MARGIN_MS;
+  let timer;
+  const overdue = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(friendly(
+      `${what} did not end: the page did not answer within ${Math.ceil(limit / 1000)} seconds.\n` +
+      '  Hint: a script of the page may never return; open the page in a browser to see it.'
+    )), limit);
+  });
+  try {
+    return await Promise.race([Promise.resolve().then(work), overdue]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Pause between two reads of eventually(): short against any wait length.
+const EVENTUALLY_INTERVAL_MS = 100;
+
+/**
+ * Seconds for a message: "10 seconds", "1.5 seconds", "1 second".
+ *
+ * @param {number} ms
+ * @returns {string}
+ */
+function seconds(ms) {
+  const s = Math.round(ms / 100) / 10;
+  return `${s} second${s === 1 ? '' : 's'}`;
+}
+
+/**
+ * A value read by a helper, for the `Found:` line of a failure: a text in
+ * quotes, anything else as JSON, both cut to a readable length.
+ *
+ * @param {*} value
+ * @returns {string}
+ */
+function shown(value) {
+  if (value === undefined) return 'nothing';
+  if (typeof value === 'string') return `"${excerpt(value)}"`;
+  try {
+    return excerpt(JSON.stringify(value));
+  } catch {
+    return excerpt(String(value));
+  }
+}
+
+/**
+ * Wait until a value read in Node passes a check: an amount compared as a
+ * number, a row matching a table of fields, a state a server API reports.
+ * The web-first wait for what no locator can express.
+ *
+ * `read()` runs in Node (it may read the page through locators, call an API,
+ * or need no page at all) and is read again until `test(value)` is truthy or
+ * the length is spent. A read that throws counts as "not yet". The whole
+ * wait is bounded by withinTimeLimit, so a read that never returns ends the
+ * step plainly too.
+ *
+ * @param {WebshipWorld} world                     - The World of the step (its page and worldParameters).
+ * @param {function(): *} read                     - Reads the value; may be async.
+ * @param {function(*): boolean} test              - True when the value is the one waited for; may be async.
+ * @param {Object} [options]
+ * @param {number} [options.timeout]               - Length in ms; default waitBudget(world, 'step').
+ * @param {string} [options.message]               - What did not happen, for the failure.
+ * @param {string} [options.hint]                  - What to check or try next.
+ * @param {function(*): string} [options.found]    - Shows the last value in the failure.
+ * @returns {Promise<*>} The value that passed.
+ */
+async function eventually(world, read, test, options) {
+  const o = options || {};
+  const timeout = typeof o.timeout === 'number' && o.timeout > 0 ? o.timeout : waitBudget(world, 'step');
+  const message = o.message || 'The value did not become the one waited for.';
+  const page = world && world.page;
+  return withinTimeLimit(timeout, `The wait "${message}"`, async () => {
+    const deadline = Date.now() + timeout;
+    let last;
+    let error = null;
+    for (;;) {
+      try {
+        last = await read();
+        error = null;
+        if (await test(last)) return last;
+      } catch (e) {
+        error = e;
+      }
+      if (Date.now() + EVENTUALLY_INTERVAL_MS >= deadline) break;
+      await new Promise((resolve) => setTimeout(resolve, EVENTUALLY_INTERVAL_MS));
+    }
+    const found = error ? `the value could not be read: ${humanize(error)}` : (typeof o.found === 'function' ? o.found(last) : shown(last));
+    throw failure(page, message, {
+      found: `${found} (read for ${seconds(timeout)})`,
+      hint: o.hint || `check the value the step expects; on a slow runner, raise worldParameters.timeouts.step (WEBSHIP_WAIT_STEP).`,
+    });
+  });
+}
+
+/**
+ * Wait out a delay the app itself requires: an anti-spam form time limit, a
+ * rate limit between two requests. The one wall-clock wait a step may make.
+ * The step's words say it waits ("I wait out the form time limit"), and the
+ * length comes from the configuration, never from a literal.
+ *
+ * A length past the step timeout (45 s, WEBSHIP_STEP_TIMEOUT) needs a step
+ * defined with OWN_LENGTH.
+ *
+ * @param {WebshipWorld} world - The World of the step.
+ * @param {number} ms          - The length the app requires, from the configuration.
+ * @param {string} what        - What is waited out, for the failure ("the form time limit").
+ * @returns {Promise<void>}
+ */
+async function waitOut(world, ms, what) {
+  const length = Number(ms);
+  if (!(length > 0) || !Number.isFinite(length)) {
+    throw failure(world && world.page, `Could not wait out ${what}: it has no length.`, {
+      found: shown(ms),
+      hint: 'give the length the app requires from the configuration (a key of the worldParameters of the pack, or its env var), in milliseconds.',
+    });
+  }
+  await withinTimeLimit(length, `The wait for ${what}`, () => new Promise((resolve) => setTimeout(resolve, length)));
+}
+
 module.exports = {
   waitBudget,
+  eventually,
+  waitOut,
+  OWN_LENGTH,
+  withinTimeLimit,
   redactSecrets,
   setRedaction,
   smartSettle,
