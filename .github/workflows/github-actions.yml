@@ -71,6 +71,9 @@ jobs:
       - name: Check that a wait runs for the time the scenario gives it
         run: npm run test:time-limit
 
+      - name: Check the helpers for step packs
+        run: npm run test:helpers
+
       - name: Check that a feature named on the command line runs alone
         run: npm run test:paths
 
@@ -141,6 +144,9 @@ jobs:
 
       - name: Check the failures that must fail and their messages
         run: npm run test:must-fail
+
+      - name: Run the example project of the helpers for step packs
+        run: npm run test:helpers-example
 
       - name: Run tests
         run: npm test

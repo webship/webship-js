@@ -80,6 +80,31 @@ default below.
 > the BBR auto-settle hook handles real timing. Only raise them when
 > demoing a recording in headed mode.
 
+### `timeouts` — the wait lengths of step packs
+
+```js
+timeouts: {
+  lookup: 5000,   // ms — an element a step is about to act on
+  step: 10000,    // ms — what a step waits to see
+  page: 30000,    // ms — a page to load
+}
+```
+
+The lengths a step pack's own steps read with `waitBudget(this, kind)`
+(see [Helpers for step packs](17-helpers-for-step-packs.md)), so no pack
+step carries a literal timeout. Every key is optional, and so is the block.
+
+| Key | Env var | Default | Purpose |
+| --- | --- | --- | --- |
+| `lookup` | `WEBSHIP_WAIT_LOOKUP` | `5000` | An element a step is about to click, type into or read. |
+| `step` | `WEBSHIP_WAIT_STEP` | `10000` | What a step waits to see after an action: a text, a value, a row. |
+| `page` | `WEBSHIP_WAIT_PAGE` | `30000` | A page or an app to load. |
+
+The env var wins over the key. A length is kept at least 5 s below the step
+timeout (`WEBSHIP_STEP_TIMEOUT`, 45 s by default), so the wait gives up first
+and its own message reaches the tester. For a slow runner, raise the length
+here, never in a step.
+
 ### `selectors` — named selector registry
 
 A selector file of `files` is looked for in the `filesPath` folder first (default `./tests/selectors/`), then as written from the project root, so `'auth.json'` and `'tests/selectors/auth.json'` name the same file.

@@ -42,6 +42,8 @@ suite — nearly every bundled feature loads a static fixture from `examples/`.
 | `npm run test:attachments` | Needs browsers, no server: the steps that print what they found (the accessibility print steps) attach the same text to their step in the JSON report. |
 | `npm run test:must-fail` | Runs the scenarios of `tests/must-fail/` (they must fail) and checks each failure message: what was looked for, the page, a hint. Needs `npm start`. |
 | `npm run test:api-launch-url` | Needs browsers, no server of its own: the relative API base URL (`Given the API base URL is "/"`) is joined to `worldParameters.launchUrl`. |
+| `npm run test:helpers` | No server: the unit tests of the helpers for step packs (`docs/17-helpers-for-step-packs.md`) — each helper on the example pages, each failure with the page, a hint and no call log. |
+| `npm run test:helpers-example` | The example project `tests/helpers-example/`: the steps a pack writes with the helpers, run against the example pages. Needs `npm start`. |
 | `npm run test:paths` | No browser: a feature or a scenario (`file:line`) named on the command line runs alone; naming none runs the whole suite. |
 | `npm run test:settle-verbs` | A project's own step whose words carry a page-changing verb (add, log out, enter, open, delete, save) is followed by the settle; `wait for ajax to finish` reads in lower case. |
 | `npm run test:timers` | The settle waits for the timers due within its budget and only those: a one-hour `setTimeout` holds no step, a 300 ms and a 2 s one are waited for, an interval never holds a step; run with Node's clock as it is and an hour either way from the page's. |
@@ -75,7 +77,7 @@ HEADLESS=false SLOW_MO=800 npx cucumber-js tests/features/x.feature   # watch a 
 ```
 
 Env vars: `LAUNCH_URL`, `BROWSER`, `HEADLESS`, `SLOW_MO`, `FORCE_COLOR`,
-`WEBSHIP_AUTO_SETTLE`, `WEBSHIP_STEP_TIMEOUT`, `WEBSHIP_REPORT_DISABLE`, `WEBSHIP_REPORT_ARGS`, `WEBSHIP_REPORT_JSON`,
+`WEBSHIP_AUTO_SETTLE`, `WEBSHIP_STEP_TIMEOUT`, `WEBSHIP_WAIT_LOOKUP` / `_STEP` / `_PAGE`, `WEBSHIP_REPORT_DISABLE`, `WEBSHIP_REPORT_ARGS`, `WEBSHIP_REPORT_JSON`,
 `WEBSHIP_FILTER_HOOK_LINES`, `WEBSHIP_SCREENSHOT_*`, `WEBSHIP_VIDEO*`,
 `WEBSHIP_JS_ERROR_*`, `WEBSHIP_SELECTORS_BREAKPOINTS`, `DIFFY_*`. Every one of them mirrors a
 `worldParameters` key in `cucumber.js` — that file is the annotated
@@ -150,6 +152,14 @@ Everything shared lives here; every `*.steps.js` does
   `waitForModalState`, `findVisibleModal`, `isAnyModalVisible`), the date
   helpers (`resolveRelativeDate`, `parseRelativeOffset`,
   `formatRelativeDate`), and the error builders (`friendly`, `humanize`).
+* **Helpers for step packs** (exported, `docs/17-helpers-for-step-packs.md`):
+  what a pack's own steps wait, click, type and read with — `waitBudget`
+  (the configured wait lengths of `worldParameters.timeouts`). Each one is
+  web-first, takes its lengths from the configuration and fails through
+  `failure()` / `friendly()`. `npm run test:helpers` holds their unit
+  tests, and `tests/helpers-example/` is a project that runs a step of each
+  against the example pages. A pack that needs a helper webship-js lacks
+  gets it added here first.
 * **Two process-level side effects**: a stdout/stderr filter that strips
   noisy `✔ Before # …` hook lines from cucumber's failure dump, and in a
   dry run (`--dry-run`, `-d`) the pretty formatter's `- skipped` line for
@@ -347,6 +357,7 @@ tests/step-definitions/
 tests/features/                 # 122 .feature files
 tests/selectors/                # 26 JSON presets + _canonical-keys.json
 tests/assets/                   # upload fixtures (pdf, png)
+tests/helpers-example/          # example project: pack steps written with the helpers for step packs
 examples/                       # static HTML fixtures served by `npm start`
 bin/                            # init-webship / postinstall / generate-reports
 docs/                           # 17 numbered guides + mirrored reference pages
