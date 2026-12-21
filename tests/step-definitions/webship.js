@@ -1461,6 +1461,131 @@ async function ifShown(loc, lengthOrWorld, action) {
   return true;
 }
 
+/**
+ * Type into a box the way a person types: click it, let the page settle (a
+ * box that is drawn again when it takes the focus is drawn by then), select
+ * what it holds, type the value key by key, leave it with a key (Tab,
+ * Enter, Escape) or not at all, then wait web-first until the box holds the
+ * value. For a box that re-renders while it takes the focus (a controlled
+ * input of a script framework), where fill() sets a value the next render
+ * resets or the text lands in the box that had the focus. No value setter,
+ * no retry loop.
+ *
+ * On a miss it says what the box holds and, when the text went into another
+ * box, which one.
+ *
+ * @param {import('playwright').Page} page
+ * @param {import('playwright').Locator} loc         - The box.
+ * @param {string} value                             - What to type; "" empties the box.
+ * @param {Object} [options]
+ * @param {WebshipWorld} [options.world]             - For the configured lengths.
+ * @param {string} [options.name]                    - How the step names the box, for the message.
+ * @param {string|null} [options.leave]              - Key that leaves the box: 'Tab', 'Enter', 'Escape'; none by default.
+ * @param {string|RegExp|false} [options.expect]     - What the box should hold after; default the value, false to skip (a box that goes away).
+ * @param {number} [options.timeout]                 - Length in ms; default waitBudget(world, 'lookup').
+ * @param {string} [options.hint]                    - What to try next, for the failure.
+ * @returns {Promise<void>}
+ */
+async function typeLocator(page, loc, value, options) {
+  const o = options || {};
+  const text = value === undefined || value === null ? '' : String(value);
+  const name = o.name || 'the field';
+  const timeout = typeof o.timeout === 'number' && o.timeout > 0 ? o.timeout : waitBudget(o.world, 'lookup');
+  const box = await oneVisible(loc);
+  try {
+    await box.click({ timeout });
+    await smartSettle(page, timeout);
+    await box.press('ControlOrMeta+a', { timeout });
+    if (text) await box.pressSequentially(text, { timeout });
+    else await box.press('Delete', { timeout });
+    if (o.leave) await page.keyboard.press(o.leave);
+  } catch (e) {
+    const reason = await whyNotActionable(box);
+    throw failure(page, `Could not type into "${name}": ${reason ? reason.why : humanize(e)}.`, {
+      hint: o.hint || (reason ? reason.hint : 'wait for what opens the field first.'),
+    });
+  }
+  if (o.expect === false) return;
+  const wanted = o.expect === undefined || o.expect === null ? text : o.expect;
+  const holds = (held) => typeof held === 'string' && (wanted instanceof RegExp ? wanted.test(held) : held === String(wanted));
+  const read = async () => ((await box.count()) ? getLocatorText(box.first()) : undefined);
+  try {
+    await eventually({ page, parameters: o.world && o.world.parameters }, read, holds, {
+      timeout,
+      message: `The field "${name}" does not hold ${wanted instanceof RegExp ? String(wanted) : `"${wanted}"`} after typing "${text}".`,
+      found: (held) => (held === undefined ? 'the field is gone from the page' : `it holds "${excerpt(held)}"`),
+      hint: o.hint || 'the page draws the field again or moves the focus while it is typed into: wait for what opens the field first, then type.',
+    });
+  } catch (e) {
+    // Where the text went instead, for the message.
+    let elsewhere = '';
+    if (text) {
+      const target = (await box.count()) ? await box.first().elementHandle({ timeout: DIAGNOSE_MS }).catch(() => null) : null;
+      elsewhere = await page.evaluate(([own, typed]) => {
+        const named = (el) => (el.labels && el.labels[0] && el.labels[0].textContent.trim()) || el.getAttribute('aria-label') || el.name || el.id || el.tagName.toLowerCase();
+        const boxes = Array.from(document.querySelectorAll('input, textarea'));
+        const whole = boxes.find((el) => el !== own && el.value.includes(typed));
+        if (whole) return `the text went into "${named(whole)}"`;
+        const focused = document.activeElement;
+        if (focused && focused !== own && boxes.includes(focused) && focused.value) {
+          return `the focus moved to "${named(focused)}", which holds "${focused.value.slice(0, 60)}"`;
+        }
+        return '';
+      }, [target, text]).catch(() => '');
+      if (target) await target.dispose().catch(() => {});
+    }
+    if (elsewhere) e.message = e.stack = e.message.replace(/^(\s+Found: .*)$/m, `$1; ${elsewhere}`);
+    throw e;
+  }
+}
+
+/**
+ * Pick an option of an autocomplete, a combobox or a popover list: type into
+ * the box (typeLocator) or, with `type: null`, only click it to open the
+ * list; wait for the option a person reads (`getByRole('option', { name })`)
+ * and click it (clickLocator). On a miss it lists the options the list
+ * offered, or says that no list opened.
+ *
+ * @param {import('playwright').Page} page
+ * @param {import('playwright').Locator} input       - The box to type into, or the control that opens the list.
+ * @param {string} value                             - The option's text.
+ * @param {Object} [options]
+ * @param {WebshipWorld} [options.world]             - For the configured lengths.
+ * @param {string} [options.name]                    - How the step names the list, for the message.
+ * @param {string|null} [options.type]               - What to type; default the value; null types nothing and clicks the input.
+ * @param {string|RegExp|false} [options.expect]     - What the box should hold after typing; default starts with what was typed.
+ * @param {import('playwright').Locator} [options.listbox] - Where the options are; default the page.
+ * @param {boolean} [options.exact=true]             - The option's whole text, or a part of it.
+ * @param {number} [options.timeout]                 - Length in ms; default waitBudget(world, 'lookup').
+ * @param {string} [options.hint]                    - What to try next, for the failure.
+ * @returns {Promise<void>}
+ */
+async function chooseOption(page, input, value, options) {
+  const o = options || {};
+  const name = o.name || 'the list';
+  const timeout = typeof o.timeout === 'number' && o.timeout > 0 ? o.timeout : waitBudget(o.world, 'lookup');
+  if (o.type === null) {
+    await clickLocator(page, input, name, { world: o.world, timeout, hint: o.hint });
+  } else {
+    const typed = o.type === undefined ? String(value) : String(o.type);
+    const startsWith = new RegExp(`^${typed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
+    await typeLocator(page, input, typed, { world: o.world, name, timeout, hint: o.hint, expect: o.expect === undefined ? startsWith : o.expect });
+  }
+  const scope = o.listbox || page;
+  const option = scope.getByRole('option', { name: value, exact: o.exact !== false }).filter({ visible: true });
+  try {
+    await option.first().waitFor({ state: 'visible', timeout });
+  } catch (e) {
+    if (!isTimeout(e)) throw failure(page, `Could not look for the option "${value}" of "${name}".`, { found: humanize(e), hint: 'the page changed or closed while it was looked at.' });
+    const offered = await scope.getByRole('option').filter({ visible: true }).allInnerTexts().catch(() => []);
+    throw failure(page, `"${name}" offered no option "${value}".`, {
+      found: offered.length ? `the options ${offered.slice(0, 10).map((t) => `"${excerpt(t, 60)}"`).join(', ')}${offered.length > 10 ? ', …' : ''}` : 'no list of options opened',
+      hint: o.hint || (offered.length ? 'use the text of an option as the list shows it, letter case included.' : 'type what makes the list open, or open it first; a list that loads from a server shows once it has loaded.'),
+    });
+  }
+  await clickLocator(page, option, value, { world: o.world, timeout, hint: o.hint });
+}
+
 module.exports = {
   waitBudget,
   eventually,
@@ -1469,6 +1594,8 @@ module.exports = {
   withinTimeLimit,
   clickLocator,
   ifShown,
+  typeLocator,
+  chooseOption,
   redactSecrets,
   setRedaction,
   smartSettle,

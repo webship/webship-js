@@ -33,7 +33,11 @@ require.cache[cucumberPath] = {
   id: cucumberPath,
   filename: cucumberPath,
   loaded: true,
-  exports: new Proxy({ World: class {} }, { get: (target, key) => (key in target ? target[key] : noop) }),
+  exports: new Proxy({
+    World: class {
+      constructor(options) { this.parameters = (options && options.parameters) || {}; }
+    },
+  }, { get: (target, key) => (key in target ? target[key] : noop) }),
 };
 require('tsx/cjs');
 const { chromium } = require('playwright');
@@ -272,6 +276,71 @@ test('ifShown: a length from the World is its lookup length', async (page) => {
 });
 
 // ---------------------------------------------------------------------------
+// typeLocator and chooseOption (#772)
+// ---------------------------------------------------------------------------
+
+test('typeLocator: a box drawn again when it takes the focus keeps what is typed (fill() loses it)', async (page) => {
+  await page.goto('/helpers-typing.html');
+  await page.getByLabel('Name').fill('Lost');
+  await page.waitForFunction(() => document.getElementById('account-name').value === '');
+  await page.goto('/helpers-typing.html');
+  await helpers.typeLocator(page, page.getByLabel('Name'), 'Groceries', { world: world(page), name: 'Name', leave: 'Tab' });
+  assert.strictEqual(await page.getByLabel('Name').inputValue(), 'Groceries');
+});
+
+test('typeLocator: expect checks what the box shows once it is left', async (page) => {
+  await page.goto('/helpers-typing.html');
+  await helpers.typeLocator(page, page.getByLabel('Balance'), '1234.5', { world: world(page), name: 'Balance', leave: 'Tab', expect: '1,234.50' });
+  await helpers.typeLocator(page, page.getByLabel('Balance'), '7', { world: world(page), name: 'Balance', leave: 'Tab', expect: /^7\.00$/ });
+});
+
+test('typeLocator: an empty value empties the box', async (page) => {
+  await page.goto('/helpers-typing.html');
+  await helpers.typeLocator(page, page.getByLabel('Balance'), '12', { world: world(page), name: 'Balance' });
+  await helpers.typeLocator(page, page.getByLabel('Balance'), '', { world: world(page), name: 'Balance' });
+  assert.strictEqual(await page.getByLabel('Balance').inputValue(), '');
+});
+
+test('typeLocator: text that lands in another box fails with what the box holds and where the text went', async (page) => {
+  await page.goto('/helpers-typing.html');
+  await rejectsFriendly(helpers.typeLocator(page, page.getByLabel('Notes'), 'Weekly', { world: world(page, { timeouts: { lookup: 1000 } }), name: 'Notes' }),
+    /^The field "Notes" does not hold "Weekly" after typing "Weekly"\.\n\s+Found: it holds "W" \(read for 1 second\); the focus moved to "Balance", which holds "eekly"\n\s+Page: .*helpers-typing\.html\n\s+Hint: the page draws the field again or moves the focus/);
+});
+
+test('typeLocator: a box that is not there says so within the lookup length', async (page) => {
+  await page.goto('/helpers-typing.html');
+  await rejectsFriendly(helpers.typeLocator(page, page.getByLabel('Currency'), 'EUR', { world: world(page, { timeouts: { lookup: 800 } }), name: 'Currency' }),
+    /^Could not type into "Currency": nothing on the page matches it\./);
+});
+
+test('chooseOption: types, waits for the option a server sends, and picks it', async (page) => {
+  await page.goto('/helpers-typing.html');
+  await helpers.chooseOption(page, page.getByRole('combobox', { name: 'Category' }), 'Food', { world: world(page), name: 'Category', type: 'Fo' });
+  assert.strictEqual(await page.locator('#category-result').textContent(), 'Category: Food');
+  assert.strictEqual(await page.getByRole('combobox', { name: 'Category' }).inputValue(), 'Food');
+});
+
+test('chooseOption: an option the list does not offer lists the ones it does', async (page) => {
+  await page.goto('/helpers-typing.html');
+  await rejectsFriendly(helpers.chooseOption(page, page.getByRole('combobox', { name: 'Category' }), 'Football', { world: world(page, { timeouts: { lookup: 1500 } }), name: 'Category', type: 'Fo' }),
+    /^"Category" offered no option "Football"\.\n\s+Found: the options "Food", "Fondue"\n[\s\S]*Hint: use the text of an option/);
+});
+
+test('chooseOption: a list that never opens says so', async (page) => {
+  await page.goto('/helpers-typing.html');
+  await rejectsFriendly(helpers.chooseOption(page, page.getByRole('combobox', { name: 'Category' }), 'Travel', { world: world(page, { timeouts: { lookup: 1500 } }), name: 'Category' }),
+    /Found: no list of options opened/);
+});
+
+test('chooseOption: type null opens a popover list and picks from it', async (page) => {
+  await page.goto('/helpers-typing.html');
+  await helpers.chooseOption(page, page.getByRole('button', { name: 'Choose a payee' }), 'Landlord', {
+    world: world(page), name: 'Payee', type: null, listbox: page.getByRole('listbox', { name: 'Payees' }),
+  });
+  assert.strictEqual(await page.locator('#payee-result').textContent(), 'Payee: Landlord');
+});
+
+// ---------------------------------------------------------------------------
 // Runner
 // ---------------------------------------------------------------------------
 
@@ -292,8 +361,12 @@ server.listen(0, '127.0.0.1', async () => {
   const browser = await chromium.launch();
   const failed = [];
   for (const { name, fn } of cases) {
-    const context = await browser.newContext({ baseURL: base });
-    const page = await context.newPage();
+    // A page as a scenario gets it: the context the World opens, with the
+    // smart-wait init script the settle reads.
+    const scenario = new helpers.PlaywrightWorld({ parameters: { launchUrl: base } });
+    scenario.playwrightBrowser = browser;
+    await scenario.openContext({ baseURL: base });
+    const { context, page } = scenario;
     try {
       await fn(page, base);
       console.log(`  ok: ${name}`);

@@ -157,8 +157,10 @@ Everything shared lives here; every `*.steps.js` does
   (the configured wait lengths of `worldParameters.timeouts`), `eventually`
   (a value read in Node, waited for), `waitOut` (the one sanctioned wait,
   for a delay the app requires), `OWN_LENGTH` and `withinTimeLimit`,
-  `clickLocator` (a friendly click that says why not) and `ifShown` (act on
-  an element that shows only sometimes). Each one is
+  `clickLocator` (a friendly click that says why not), `ifShown` (act on
+  an element that shows only sometimes), `typeLocator` (type into a box that
+  re-renders, then check the value) and `chooseOption` (pick from an
+  autocomplete or a popover list). Each one is
   web-first, takes its lengths from the configuration and fails through
   `failure()` / `friendly()`. `npm run test:helpers` holds their unit
   tests, and `tests/helpers-example/` is a project that runs a step of each
