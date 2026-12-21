@@ -20,6 +20,12 @@ module.exports = {
       // The settings of the example pack: the time limit of the contact form
       // of examples/helpers-wait.html, in ms.
       helpersExample: { formTimeLimit: 3000 },
+      // The accounts of examples/helpers-login.html, read by resolveUser():
+      // WEBSHIP_USER_EDITOR_PASSWORD would win over the password here.
+      users: {
+        editor: { username: 'editor', password: 'editor-pass' },
+        reviewer: { password: 'reviewer-pass' },
+      },
     }),
   }),
 };

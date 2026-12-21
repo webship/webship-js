@@ -79,6 +79,14 @@ module.exports = {
         step: 10000,
         page: 30000,
       },
+      // The accounts a step pack's login step reads by handle with
+      // resolveUser(this, 'editor'): { username, password, ... }. The
+      // username defaults to the handle. WEBSHIP_USER_<HANDLE>_USERNAME and
+      // WEBSHIP_USER_<HANDLE>_PASSWORD win over an entry. Keep real passwords
+      // in env vars, not in this file.
+      // users: {
+      //   editor: { username: 'editor', password: process.env.EDITOR_PASSWORD },
+      // },
       selectors: {
         // Named CSS selectors — layout components and element locators in one registry.
         // Register inline: When I add "name" selector for "css" css selector

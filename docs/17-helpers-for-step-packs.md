@@ -35,6 +35,7 @@ against the example pages of this repo (`npm run test:helpers-example`, with
 | [`ifShown(loc, lengthOrWorld, action)`](#ifshown) | Act on an element only if it shows. |
 | [`typeLocator(page, loc, value, options)`](#typelocator) | Type into a box the way a person types, then check the value. |
 | [`chooseOption(page, input, value, options)`](#chooseoption) | Pick from an autocomplete, a combobox or a popover list. |
+| [`resolveUser(world, handle)`](#resolveuser) | An account of `worldParameters.users`, by its handle. |
 
 ## waitBudget
 
@@ -292,3 +293,44 @@ When(/^(?:I |we )*choose the category "([^"]*)" by typing "([^"]*)"$/, async fun
 
 A native `<select>` is chosen with the built-in `I select "…" from "…"` step,
 not with this helper.
+
+## resolveUser
+
+```js
+resolveUser(world, handle) // → { handle, username, password, …the entry's other keys }
+```
+
+An account of `worldParameters.users` by the handle a scenario names it with
+(`When I log in as "editor"`). Every pack that logs in reads its accounts the
+same way:
+
+- `WEBSHIP_USER_<HANDLE>_USERNAME` and `WEBSHIP_USER_<HANDLE>_PASSWORD` win
+  over the entry (`<HANDLE>` in capitals, other characters as `_`); a handle
+  the env vars alone give is an account too;
+- the username defaults to the handle; other keys (`email`, `roles`) are
+  kept;
+- an unknown handle fails with the handles there are and a near match. A
+  password is never printed.
+
+```
+There is no account "Editor" in worldParameters.users.
+  Found: the accounts "editor", "reviewer"
+  Page: http://localhost:8080/helpers-login.html
+  Hint: did you mean "editor"? add it to worldParameters.users in cucumber.js ({ username, password }), or set WEBSHIP_USER_EDITOR_USERNAME and WEBSHIP_USER_EDITOR_PASSWORD.
+```
+
+The login step itself stays the pack's: it fills the platform's own form,
+then proves the session from what the page shows.
+
+```js
+When(/^(?:I |we )*log in as "([^"]*)"$/, async function (handle) {
+  const user = resolveUser(this, handle);
+  await fillField(this.page, 'Username', user.username, this);
+  await fillField(this.page, 'Password', user.password, this);
+  await clickLocator(this.page, this.page.getByRole('button', { name: 'Log in' }), 'Log in', { world: this });
+  await pageTextLocator(this.page, `Signed in as ${user.username}`).waitFor({ state: 'attached', timeout: waitBudget(this) });
+});
+```
+
+See [Global settings](global-settings.md#users--the-accounts-of-step-packs)
+for the `users` block.

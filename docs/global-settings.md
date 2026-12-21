@@ -105,6 +105,33 @@ timeout (`WEBSHIP_STEP_TIMEOUT`, 45 s by default), so the wait gives up first
 and its own message reaches the tester. For a slow runner, raise the length
 here, never in a step.
 
+### `users` — the accounts of step packs
+
+```js
+users: {
+  editor: { username: 'editor', password: process.env.EDITOR_PASSWORD },
+  reviewer: { password: process.env.REVIEWER_PASSWORD },
+}
+```
+
+The accounts a step pack's login step reads by the handle a scenario names
+(`When I log in as "editor"`) with `resolveUser(this, handle)` (see
+[Helpers for step packs](17-helpers-for-step-packs.md#resolveuser)).
+webship-js ships no login step and the block is commented out in a new
+project: the pack that logs in documents the handles it expects.
+
+| Key of an entry | Env var | Default |
+| --- | --- | --- |
+| `username` | `WEBSHIP_USER_<HANDLE>_USERNAME` | the handle |
+| `password` | `WEBSHIP_USER_<HANDLE>_PASSWORD` | none |
+| any other (`email`, `roles`) | — | kept as given |
+
+`<HANDLE>` is the handle in capitals, other characters as `_`
+(`site-manager` → `WEBSHIP_USER_SITE_MANAGER_PASSWORD`). The env var wins over
+the entry, and a handle the env vars alone give is an account too, so CI can
+keep its passwords in secrets. An unknown handle fails with the handles there
+are; a password is never printed.
+
 ### `selectors` — named selector registry
 
 A selector file of `files` is looked for in the `filesPath` folder first (default `./tests/selectors/`), then as written from the project root, so `'auth.json'` and `'tests/selectors/auth.json'` name the same file.

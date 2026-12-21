@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Helpers: log in</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    label { display: block; margin-top: 10px; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Helpers: log in</h1>
+  <p>The accounts of this page are the example accounts of <code>tests/helpers-example/cucumber.js</code>: editor (editor-pass) and reviewer (reviewer-pass). The answer comes half a second after the form is sent, as a server's would.</p>
+
+  <form id="login" action="#" aria-label="Log in">
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text" autocomplete="username">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password">
+    <p><button type="submit">Log in</button></p>
+  </form>
+  <p id="login-error" role="alert"></p>
+
+  <div id="session" hidden>
+    <p id="signed-in"></p>
+    <button type="button" id="logout">Log out</button>
+  </div>
+
+  <script>
+    var accounts = { editor: 'editor-pass', reviewer: 'reviewer-pass' };
+    document.getElementById('login').addEventListener('submit', function (event) {
+      event.preventDefault();
+      var user = document.getElementById('username').value;
+      var pass = document.getElementById('password').value;
+      document.getElementById('login-error').textContent = '';
+      setTimeout(function () {
+        if (accounts[user] && accounts[user] === pass) {
+          document.getElementById('login').hidden = true;
+          document.getElementById('session').hidden = false;
+          document.getElementById('signed-in').textContent = 'Signed in as ' + user;
+        } else {
+          document.getElementById('login-error').textContent = 'Unrecognized username or password.';
+        }
+      }, 500);
+    });
+    document.getElementById('logout').addEventListener('click', function () {
+      document.getElementById('session').hidden = true;
+      document.getElementById('login').hidden = false;
+      document.getElementById('password').value = '';
+    });
+  </script>
+</body>
+</html>

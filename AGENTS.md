@@ -120,7 +120,7 @@ helpers (`smartSettle`, `waitForPageLoad`, `buildSelector`, `gotoUrl`,
 `resolveRelativeDate` / `parseRelativeOffset` / `formatRelativeDate`, and
 the error builders `friendly` / `humanize`) and the helpers for step
 packs (`waitBudget`, `eventually`, `waitOut`, `OWN_LENGTH`,
-`withinTimeLimit`, `clickLocator`, `ifShown`, `typeLocator`, `chooseOption`; see `docs/17-helpers-for-step-packs.md`, unit tests
+`withinTimeLimit`, `clickLocator`, `ifShown`, `typeLocator`, `chooseOption`, `resolveUser`; see `docs/17-helpers-for-step-packs.md`, unit tests
 in `npm run test:helpers`, example project in `tests/helpers-example/`).
 It also owns two
 process-level side effects: the stdout hook-line filter and the auto HTML
