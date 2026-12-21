@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Helpers: tables</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    table { border-collapse: collapse; margin: 12px 0; }
+    td, th { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
+    [role="grid"] { display: table; margin: 12px 0; }
+    [role="row"] { display: table-row; }
+    [role="row"] > * { display: table-cell; border: 1px solid #ccc; padding: 6px 10px; }
+  </style>
+</head>
+<body>
+  <h1>Helpers: tables</h1>
+
+  <h2>Orders</h2>
+  <p>Order 1002 is shipped a second and a half after the button is pressed.</p>
+  <button type="button" id="ship">Ship order 1002</button>
+  <table aria-label="Orders">
+    <thead>
+      <tr><th>Order</th><th>Customer</th><th>Total</th><th>Status</th><th>Note</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>1001</td><td>Ada  Lovelace</td><td>$12.50</td><td>Delivered</td><td><input type="text" aria-label="Note of 1001" value="Left at the door"></td></tr>
+      <tr><td>1002</td><td>Alan
+        Turing</td><td>$1,234.50</td><td id="status-1002">Packing</td><td><input type="text" aria-label="Note of 1002" value=""></td></tr>
+      <tr><td>1003</td><td>Grace Hopper</td><td>$7.00</td><td>Delivered</td><td>
+        <table aria-label="Parts of 1003"><tr><td>Part</td><td>Qty</td></tr></table>
+      </td></tr>
+    </tbody>
+  </table>
+
+  <h2>Activity</h2>
+  <div role="grid" aria-label="Activity">
+    <div role="row">
+      <span role="columnheader">Date</span><span role="columnheader">Payee</span><span role="columnheader">Amount</span>
+    </div>
+    <div role="row" data-testid="row">
+      <span role="gridcell" data-testid="date">2026-12-01</span><span role="gridcell" data-testid="payee">Landlord</span><span role="gridcell" data-testid="amount">-900.00</span>
+    </div>
+    <div role="row" data-testid="row">
+      <span role="gridcell" data-testid="date">2026-12-02</span><span role="gridcell"><b data-testid="payee">Grocery store</b></span><span role="gridcell" data-testid="amount">-54.20</span>
+    </div>
+  </div>
+
+  <h2>Transactions</h2>
+  <div aria-label="Transactions" id="transactions">
+    <div data-testid="row"><span data-testid="payee">Power company</span> <span data-testid="amount">-80.00</span></div>
+    <div data-testid="row"><span data-testid="payee">Salary</span> <span data-testid="amount">2,500.00</span></div>
+  </div>
+
+  <script>
+    document.getElementById('ship').addEventListener('click', function () {
+      setTimeout(function () { document.getElementById('status-1002').textContent = 'Shipped'; }, 1500);
+    });
+  </script>
+</body>
+</html>
