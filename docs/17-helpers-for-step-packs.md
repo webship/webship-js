@@ -33,6 +33,8 @@ against the example pages of this repo (`npm run test:helpers-example`, with
 | [`OWN_LENGTH`, `withinTimeLimit(ms, what, work)`](#own_length-and-withintimelimit) | A step whose length the scenario gives. |
 | [`clickLocator(page, loc, name, options)`](#clicklocator) | Click a located element, with a failure that says why not. |
 | [`ifShown(loc, lengthOrWorld, action)`](#ifshown) | Act on an element only if it shows. |
+| [`typeLocator(page, loc, value, options)`](#typelocator) | Type into a box the way a person types, then check the value. |
+| [`chooseOption(page, input, value, options)`](#chooseoption) | Pick from an autocomplete, a combobox or a popover list. |
 
 ## waitBudget
 
@@ -214,3 +216,79 @@ When(/^(?:I |we )*close the welcome notice if it shows$/, async function () {
 It replaces `if (await notice.count())` (a notice that shows a moment later
 is missed), `isVisible({ timeout })` (Playwright ignores that timeout and
 returns at once) and a swallowed `.catch(() => {})`.
+
+## typeLocator
+
+```js
+typeLocator(page, loc, value, { world, name, leave, expect, timeout, hint })
+```
+
+Type into a box the way a person types. For a box that re-renders while it
+takes the focus (a controlled input of a script framework): `fill()` sets a
+value the next render resets, or the text lands in the box that had the
+focus, and the step passes anyway.
+
+1. Click the box (the one visible match), then let the page settle: a box
+   drawn again when it takes the focus is drawn by then.
+2. Select what it holds and type the value key by key (`pressSequentially`);
+   `""` empties it.
+3. Leave it with `leave` (`'Tab'`, `'Enter'`, `'Escape'`), or stay.
+4. Wait web-first (`eventually`) until the box holds the value, or `expect`
+   (a text or a RegExp: what the box shows once it is left, such as a
+   formatted amount). `expect: false` skips the check for a box that goes
+   away when it is left; check where the value lands instead.
+
+No value setter in the page and no retry loop. On a miss, the failure says
+what the box holds and where the text went:
+
+```
+The field "Notes" does not hold "Weekly" after typing "Weekly".
+  Found: it holds "W" (read for 5 seconds); the focus moved to "Balance", which holds "eekly"
+  Page: http://localhost:8080/helpers-typing.html
+  Hint: the page draws the field again or moves the focus while it is typed into: wait for what opens the field first, then type.
+```
+
+```js
+When(/^(?:I |we )*type "([^"]*)" into the account "([^"]*)"$/, async function (value, field) {
+  const box = this.page.getByRole('region', { name: 'New account' }).getByLabel(field, { exact: true });
+  await typeLocator(this.page, box, value, { world: this, name: field, leave: 'Tab' });
+});
+```
+
+For an ordinary form field, `fillField` and `fillLocator` stay the way to
+fill: they are faster and fail as plainly.
+
+## chooseOption
+
+```js
+chooseOption(page, input, value, { world, name, type, expect, listbox, exact, timeout, hint })
+```
+
+Pick an option of an autocomplete, a combobox or a popover list:
+
+1. Type into `input` with `typeLocator`: the value, or `type` (the first
+   letters a person types). The box must then start with what was typed
+   (`expect` changes that). With `type: null` nothing is typed: `input` is
+   clicked to open the list.
+2. Wait for the option a person reads, `getByRole('option', { name: value })`
+   (whole text; `exact: false` for a part), inside `listbox` when given, for
+   the lookup length. A list that loads from a server is waited for.
+3. Click it with `clickLocator`.
+
+On a miss it lists what the list offered, or says that no list opened:
+
+```
+"Category" offered no option "Football".
+  Found: the options "Food", "Fondue"
+  Page: http://localhost:8080/helpers-typing.html
+  Hint: use the text of an option as the list shows it, letter case included.
+```
+
+```js
+When(/^(?:I |we )*choose the category "([^"]*)" by typing "([^"]*)"$/, async function (category, typed) {
+  await chooseOption(this.page, this.page.getByRole('combobox', { name: 'Category' }), category, { world: this, name: 'Category', type: typed });
+});
+```
+
+A native `<select>` is chosen with the built-in `I select "…" from "…"` step,
+not with this helper.

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Helpers: typing</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    section { margin-bottom: 24px; }
+    label { display: block; margin-top: 10px; }
+    [role="listbox"] { list-style: none; margin: 0; padding: 0; border: 1px solid #999; width: 220px; }
+    [role="listbox"][hidden] { display: none; }
+    [role="option"] { padding: 4px 8px; cursor: pointer; }
+    [role="option"]:hover { background: #def; }
+  </style>
+</head>
+<body>
+  <h1>Helpers: typing</h1>
+
+  <section aria-labelledby="account-title">
+    <h2 id="account-title">New account</h2>
+    <p>The Name box is drawn again, empty, a fifth of a second after it first takes the focus, as a controlled box of a script framework can be. The Balance box shows its amount formatted once it is left. A letter typed into Notes sends the focus to Balance.</p>
+    <form id="account" action="#">
+      <label for="account-name">Name</label>
+      <span id="name-slot"><input id="account-name" name="name" type="text" autocomplete="off"></span>
+      <label for="account-balance">Balance</label>
+      <input id="account-balance" name="balance" type="text" inputmode="decimal" autocomplete="off">
+      <label for="account-notes">Notes</label>
+      <input id="account-notes" name="notes" type="text" autocomplete="off">
+      <p><button type="submit">Add account</button></p>
+    </form>
+    <p id="account-result" role="status"></p>
+  </section>
+
+  <section aria-labelledby="category-title">
+    <h2 id="category-title">Category</h2>
+    <p>The list of categories shows three tenths of a second after a letter is typed, as a search on a server would.</p>
+    <label for="category">Category</label>
+    <input id="category" type="text" role="combobox" aria-expanded="false" aria-controls="category-options" aria-autocomplete="list" autocomplete="off">
+    <ul id="category-options" role="listbox" aria-label="Categories" hidden></ul>
+    <p id="category-result" role="status"></p>
+  </section>
+
+  <section aria-labelledby="payee-title">
+    <h2 id="payee-title">Payee</h2>
+    <p>A button opens the list of payees; nothing is typed.</p>
+    <button type="button" id="payee" aria-haspopup="listbox" aria-expanded="false">Choose a payee</button>
+    <ul id="payee-options" role="listbox" aria-label="Payees" hidden>
+      <li role="option">Grocery store</li>
+      <li role="option">Landlord</li>
+      <li role="option">Power company</li>
+    </ul>
+    <p id="payee-result" role="status"></p>
+  </section>
+
+  <script>
+    // New account
+    var drawnAgain = false;
+    function nameBox() { return document.getElementById('account-name'); }
+    function watchName() {
+      nameBox().addEventListener('focus', function () {
+        if (drawnAgain) return;
+        drawnAgain = true;
+        setTimeout(function () {
+          document.getElementById('name-slot').innerHTML = '<input id="account-name" name="name" type="text" autocomplete="off">';
+          watchName();
+        }, 200);
+      });
+    }
+    watchName();
+    var balance = document.getElementById('account-balance');
+    balance.addEventListener('blur', function () {
+      var n = Number(balance.value.replace(/[^0-9.-]/g, ''));
+      if (balance.value.trim() && isFinite(n)) {
+        balance.value = n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+    });
+    document.getElementById('account-notes').addEventListener('input', function () {
+      balance.focus();
+    });
+    document.getElementById('account').addEventListener('submit', function (event) {
+      event.preventDefault();
+      document.getElementById('account-result').textContent = 'Account ' + nameBox().value + ' added with ' + balance.value;
+    });
+
+    // Category
+    var categories = ['Food', 'Fondue', 'Fuel', 'Rent', 'Salary', 'Savings'];
+    var category = document.getElementById('category');
+    var list = document.getElementById('category-options');
+    var search = null;
+    category.addEventListener('input', function () {
+      clearTimeout(search);
+      list.hidden = true;
+      category.setAttribute('aria-expanded', 'false');
+      var typed = category.value.trim().toLowerCase();
+      if (!typed) return;
+      search = setTimeout(function () {
+        list.innerHTML = '';
+        categories.filter(function (c) { return c.toLowerCase().indexOf(typed) === 0; }).forEach(function (c) {
+          var li = document.createElement('li');
+          li.setAttribute('role', 'option');
+          li.textContent = c;
+          li.addEventListener('click', function () {
+            category.value = c;
+            list.hidden = true;
+            category.setAttribute('aria-expanded', 'false');
+            document.getElementById('category-result').textContent = 'Category: ' + c;
+          });
+          list.appendChild(li);
+        });
+        list.hidden = !list.children.length;
+        category.setAttribute('aria-expanded', String(!list.hidden));
+      }, 300);
+    });
+
+    // Payee
+    var payee = document.getElementById('payee');
+    var payees = document.getElementById('payee-options');
+    payee.addEventListener('click', function () {
+      payees.hidden = !payees.hidden;
+      payee.setAttribute('aria-expanded', String(!payees.hidden));
+    });
+    payees.querySelectorAll('[role="option"]').forEach(function (option) {
+      option.addEventListener('click', function () {
+        payees.hidden = true;
+        payee.setAttribute('aria-expanded', 'false');
+        payee.textContent = option.textContent;
+        document.getElementById('payee-result').textContent = 'Payee: ' + option.textContent;
+      });
+    });
+  </script>
+</body>
+</html>
