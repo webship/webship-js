@@ -11,7 +11,7 @@
 // so this file never duplicates BBR plumbing.
 
 const { When } = require('@cucumber/cucumber');
-const { smartSettle, pollPage, pageClockOffset, waitForModalState, friendly, failure, excerpt, isTimeout, pageTextLocator, OWN_LENGTH, withinTimeLimit } = require('./webship');
+const { smartSettle, pollPage, pageClockOffset, waitForModalState, friendly, failure, excerpt, isTimeout, pageTextLocator, OWN_LENGTH, withinTimeLimit, waitBudget, seconds } = require('./webship');
 
 // Settle the page for the length a wait step was given, past the step timeout too.
 function settleFor(world, ms, what) {
@@ -139,7 +139,7 @@ When(/^(I |we )*wait max of (\d+)( minute| minutes|m)$/, OWN_LENGTH, async funct
  *
  */
 When(/^(I |we )*wait until( the)* page( is)* loaded*$/, async function (pronounCase, theCase, withIs) {
-  await smartSettle(this.page, 10000);
+  await smartSettle(this.page, waitBudget(this, 'step'));
 });
 
 /**
@@ -154,7 +154,7 @@ When(/^(I |we )*wait until( the)* page( is)* loaded*$/, async function (pronounC
  *
  */
 When(/^(I |we )*wait for (?:AJAX|ajax|Ajax) to finish$/, async function (pronounCase) {
-  await smartSettle(this.page, 10000);
+  await smartSettle(this.page, waitBudget(this, 'step'));
 });
 
 /**
@@ -169,7 +169,7 @@ When(/^(I |we )*wait for (?:AJAX|ajax|Ajax) to finish$/, async function (pronoun
  */
 When(/^(I |we )*wait for( the)* modal( dialog)* to (appear|disappear)$/, async function (pronounCase, theCase, dialogCase, appearOrDisappear) {
   const state = appearOrDisappear === 'appear' ? 'visible' : 'hidden';
-  await waitForModalState(this.page, state, 10000, this);
+  await waitForModalState(this.page, state, waitBudget(this, 'step'), this);
 });
 
 /**
@@ -186,14 +186,15 @@ When(/^(I |we )*wait for( the)* modal( dialog)* to (appear|disappear)$/, async f
  *
  */
 When(/^(I |we )*wait for "([^"]*)" to appear$/, async function (pronounCase, selector) {
+  const timeout = waitBudget(this, 'step');
   try {
-    await this.page.waitForSelector(selector, { state: 'visible', timeout: 10000 });
+    await this.page.waitForSelector(selector, { state: 'visible', timeout });
   } catch (e) {
     if (!isTimeout(e)) throw e;
     const present = await this.page.locator(selector).count().catch(() => 0);
     throw failure(this.page, present
-      ? `The element "${selector}" is on the page but did not become visible within 10 seconds.`
-      : `The element "${selector}" did not appear within 10 seconds.`, {
+      ? `The element "${selector}" is on the page but did not become visible within ${seconds(timeout)}.`
+      : `The element "${selector}" did not appear within ${seconds(timeout)}.`, {
       hint: `"${selector}" is a CSS selector. For a text, use: I wait for the text "..." to appear`,
     });
   }
@@ -213,11 +214,12 @@ When(/^(I |we )*wait for "([^"]*)" to appear$/, async function (pronounCase, sel
  *
  */
 When(/^(I |we )*wait for "([^"]*)" to disappear$/, async function (pronounCase, selector) {
+  const timeout = waitBudget(this, 'step');
   try {
-    await this.page.waitForSelector(selector, { state: 'hidden', timeout: 10000 });
+    await this.page.waitForSelector(selector, { state: 'hidden', timeout });
   } catch (e) {
     if (!isTimeout(e)) throw e;
-    throw failure(this.page, `The element "${selector}" is still visible after 10 seconds.`, {
+    throw failure(this.page, `The element "${selector}" is still visible after ${seconds(timeout)}.`, {
       hint: `"${selector}" is a CSS selector; the step passes when the first element it matches is hidden or gone.`,
     });
   }
@@ -226,7 +228,8 @@ When(/^(I |we )*wait for "([^"]*)" to disappear$/, async function (pronounCase, 
 /**
  * Wait until visible text appears anywhere on the page.
  *
- * Polls `document.body.innerText` every 100 ms for up to 10 s. Match is
+ * Polls `document.body.innerText` every 100 ms for up to the step length
+ * (`worldParameters.timeouts.step`, 10 s by default). Match is
  * case-sensitive substring.
  *
  * Example #1: When I wait for the text "Dashboard" to appear
@@ -238,14 +241,15 @@ When(/^(I |we )*wait for "([^"]*)" to disappear$/, async function (pronounCase, 
  *
  */
 When(/^(I |we )*wait for( the)* text "([^"]*)" to appear$/, async function (pronounCase, theCase, text) {
+  const timeout = waitBudget(this, 'step');
   try {
     await this.page.waitForFunction(
       (t) => document.body && document.body.innerText.includes(t),
-      text, { timeout: 10000, polling: 100 }
+      text, { timeout, polling: 100 }
     );
   } catch (e) {
     if (!isTimeout(e)) throw e;
-    throw failure(this.page, `The text "${text}" did not appear within 10 seconds.`, {
+    throw failure(this.page, `The text "${text}" did not appear within ${seconds(timeout)}.`, {
       hint: 'check the spelling and the letter case; the step reads the visible text of the page.',
     });
   }
@@ -264,14 +268,15 @@ When(/^(I |we )*wait for( the)* text "([^"]*)" to appear$/, async function (pron
  *
  */
 When(/^(I |we )*wait for( the)* text "([^"]*)" to disappear$/, async function (pronounCase, theCase, text) {
+  const timeout = waitBudget(this, 'step');
   try {
     await this.page.waitForFunction(
       (t) => !document.body || !document.body.innerText.includes(t),
-      text, { timeout: 10000, polling: 100 }
+      text, { timeout, polling: 100 }
     );
   } catch (e) {
     if (!isTimeout(e)) throw e;
-    throw failure(this.page, `The text "${text}" is still on the page after 10 seconds.`, {
+    throw failure(this.page, `The text "${text}" is still on the page after ${seconds(timeout)}.`, {
       hint: 'the step reads the visible text of the page.',
     });
   }
@@ -291,14 +296,15 @@ When(/^(I |we )*wait for( the)* text "([^"]*)" to disappear$/, async function (p
  *
  */
 When(/^(I |we )*wait until( the)* URL contains "([^"]*)"$/, async function (pronounCase, theCase, fragment) {
+  const timeout = waitBudget(this, 'step');
   try {
     await this.page.waitForFunction(
       (frag) => window.location.href.includes(frag),
-      fragment, { timeout: 10000, polling: 100 }
+      fragment, { timeout, polling: 100 }
     );
   } catch (e) {
     if (!isTimeout(e)) throw e;
-    throw failure(this.page, `The URL does not contain "${fragment}" after 10 seconds.`, {
+    throw failure(this.page, `The URL does not contain "${fragment}" after ${seconds(timeout)}.`, {
       hint: 'the step looks for the text in the whole address, with the domain, the query and the hash.',
     });
   }
@@ -316,17 +322,18 @@ When(/^(I |we )*wait until( the)* URL contains "([^"]*)"$/, async function (pron
  *
  */
 When(/^(I |we )*wait until( the)* page title (is|contains) "([^"]*)"$/, async function (pronounCase, theCase, op, value) {
+  const timeout = waitBudget(this, 'step');
   try {
     await this.page.waitForFunction(
       ({ op, value }) => op === 'is' ? document.title === value : document.title.includes(value),
-      { op, value }, { timeout: 10000, polling: 100 }
+      { op, value }, { timeout, polling: 100 }
     );
   } catch (e) {
     if (!isTimeout(e)) throw e;
     const title = await this.page.title().catch(() => '');
     throw failure(this.page, op === 'is'
-      ? `The page title is not "${value}" after 10 seconds.`
-      : `The page title does not contain "${value}" after 10 seconds.`, {
+      ? `The page title is not "${value}" after ${seconds(timeout)}.`
+      : `The page title does not contain "${value}" after ${seconds(timeout)}.`, {
       found: `"${excerpt(title)}"`,
       hint: 'the page title is the text of the browser tab, not the main heading of the page.',
     });
@@ -349,15 +356,16 @@ When(/^(I |we )*wait until( the)* page title (is|contains) "([^"]*)"$/, async fu
  */
 When(/^(I |we )*wait until (\d+) elements? match(?:es)? "([^"]*)"$/, async function (pronounCase, count, selector) {
   const expected = parseInt(count, 10);
+  const timeout = waitBudget(this, 'step');
   try {
     await this.page.waitForFunction(
       ({ sel, n }) => document.querySelectorAll(sel).length === n,
-      { sel: selector, n: expected }, { timeout: 10000, polling: 100 }
+      { sel: selector, n: expected }, { timeout, polling: 100 }
     );
   } catch (e) {
     if (!isTimeout(e)) throw e;
     const actual = await this.page.locator(selector).count().catch(() => 0);
-    throw failure(this.page, `Expected ${expected} element(s) matching "${selector}" within 10 seconds.`, {
+    throw failure(this.page, `Expected ${expected} element(s) matching "${selector}" within ${seconds(timeout)}.`, {
       found: `${actual} element(s)`,
       hint: `"${selector}" is a CSS selector; hidden elements count too. For a minimum, use: I wait until at least ${expected} elements match "${selector}"`,
     });
@@ -380,15 +388,16 @@ When(/^(I |we )*wait until (\d+) elements? match(?:es)? "([^"]*)"$/, async funct
  */
 When(/^(I |we )*wait until at least (\d+) elements? match(?:es)? "([^"]*)"$/, async function (pronounCase, count, selector) {
   const expected = parseInt(count, 10);
+  const timeout = waitBudget(this, 'step');
   try {
     await this.page.waitForFunction(
       ({ sel, n }) => document.querySelectorAll(sel).length >= n,
-      { sel: selector, n: expected }, { timeout: 10000, polling: 100 }
+      { sel: selector, n: expected }, { timeout, polling: 100 }
     );
   } catch (e) {
     if (!isTimeout(e)) throw e;
     const actual = await this.page.locator(selector).count().catch(() => 0);
-    throw failure(this.page, `Expected at least ${expected} element(s) matching "${selector}" within 10 seconds.`, {
+    throw failure(this.page, `Expected at least ${expected} element(s) matching "${selector}" within ${seconds(timeout)}.`, {
       found: `${actual} element(s)`,
       hint: `"${selector}" is a CSS selector; hidden elements count too.`,
     });
@@ -396,7 +405,8 @@ When(/^(I |we )*wait until at least (\d+) elements? match(?:es)? "([^"]*)"$/, as
 });
 
 /**
- * Wait until the network goes quiet (full smart settle, 10 s budget).
+ * Wait until the network goes quiet (full smart settle, for the step length:
+ * `worldParameters.timeouts.step`, 10 s by default).
  *
  * Three equivalent phrasings.
  *
@@ -411,7 +421,7 @@ When(/^(I |we )*wait until at least (\d+) elements? match(?:es)? "([^"]*)"$/, as
  *
  */
 When(/^(I |we )*wait until (the network is idle|requests are complete|network goes quiet)$/, async function (pronounCase, phrasing) {
-  await smartSettle(this.page, 10000);
+  await smartSettle(this.page, waitBudget(this, 'step'));
 });
 
 /**
@@ -431,8 +441,9 @@ When(/^(I |we )*wait until (the network is idle|requests are complete|network go
  *
  */
 When(/^(I |we )*wait until( the)* page is interactive$/, async function (pronounCase, theCase) {
-  await this.page.waitForSelector('body', { state: 'attached', timeout: 10000 });
-  await this.page.waitForLoadState('domcontentloaded', { timeout: 10000 });
+  const timeout = waitBudget(this, 'step');
+  await this.page.waitForSelector('body', { state: 'attached', timeout });
+  await this.page.waitForLoadState('domcontentloaded', { timeout });
 });
 
 /**
@@ -467,9 +478,10 @@ When(/^(I |we )*wait until pending timers settle$/, async function (pronounCase)
       hint: 'advance the clock past the timers instead, for example: When I advance the clock by 5 seconds',
     });
   }
-  // The end of the 10 seconds in the page's time, which its timers' due times
-  // are kept by (a browser on another machine may keep another).
-  const until = Date.now() + 10000 + await pageClockOffset(this.page);
+  // The end of the wait in the page's time, which its timers' due times are
+  // kept by (a browser on another machine may keep another).
+  const timeout = waitBudget(this, 'step');
+  const until = Date.now() + timeout + await pageClockOffset(this.page);
   // Polled from Node: a poll on the page's own setTimeout would be counted as
   // one more pending timer, and the wait could never see the count reach zero.
   const settled = await pollPage(
@@ -478,12 +490,12 @@ When(/^(I |we )*wait until pending timers settle$/, async function (pronounCase)
       const t = typeof window.__webshipTimersDueBy === 'function' ? window.__webshipTimersDueBy(end) : window.__webshipPendingTimers;
       return typeof t !== 'number' || t <= 0;
     },
-    until, 10000, 100
+    until, timeout, 100
   );
   if (!settled) {
     throw friendly({
       action: 'wait until pending timers settle',
-      cause: 'the page still had a pending timer after 10 seconds',
+      cause: `the page still had a pending timer after ${seconds(timeout)}`,
       hint: 'a page that reschedules a timer forever never settles; wait for the element or the text you expect instead.',
     });
   }
@@ -491,7 +503,8 @@ When(/^(I |we )*wait until pending timers settle$/, async function (pronounCase)
 
 /**
  * Text assertion that waits longer: `I should see` with a budget of its own,
- * 10 seconds unless the step says "within N seconds".
+ * the step length (`worldParameters.timeouts.step`, 10 seconds by default)
+ * unless the step says "within N seconds".
  *
  * It reads the page exactly as `I should see` and `I should not see` do: the
  * text of the page as Playwright's text matching reads it, letter case
@@ -510,13 +523,13 @@ When(/^(I |we )*wait until pending timers settle$/, async function (pronounCase)
  *               Then eventually I should see "Submitted" within 8 seconds
  *
  */
-When(/^eventually (I |we )*should see "([^"]*)"(?: within (\d+) seconds?)?$/, OWN_LENGTH, async function (pronoun, text, seconds) {
-  const total = (seconds ? Math.max(1, parseInt(seconds, 10)) : 10) * 1000;
+When(/^eventually (I |we )*should see "([^"]*)"(?: within (\d+) seconds?)?$/, OWN_LENGTH, async function (pronoun, text, within) {
+  const total = within ? Math.max(1, parseInt(within, 10)) * 1000 : waitBudget(this, 'step');
   try {
     await withinTimeLimit(total, `The wait for the text "${text}"`, () => pageTextLocator(this.page, text).waitFor({ state: 'attached', timeout: total }));
   } catch (e) {
     if (!isTimeout(e)) throw e;
-    throw failure(this.page, `The text "${text}" did not appear within ${total / 1000} seconds.`, {
+    throw failure(this.page, `The text "${text}" did not appear within ${seconds(total)}.`, {
       hint: 'check the spelling; like "I should see", the step ignores letter case and reads all the text of the page, the text of hidden elements included. For a longer wait, add "within N seconds" to the step.',
     });
   }

@@ -1,6 +1,6 @@
 'use strict';
 
-const { friendly, failure, registeredNameHint } = require('./webship');
+const { friendly, failure, registeredNameHint, waitBudget, seconds, readUntil } = require('./webship');
 
 // Element interactions and visual / positional assertions using Playwright.
 
@@ -59,10 +59,11 @@ async function assertTextAfter(world, after, before, scope) {
   let text;
   if (scope) {
     const element = world.page.locator(scope).first();
+    const timeout = waitBudget(world, 'lookup');
     try {
-      await element.waitFor({ state: 'attached', timeout: 5000 });
+      await element.waitFor({ state: 'attached', timeout });
     } catch {
-      throw failure(world.page, `No element matches "${scope}" after 5 seconds.`, {
+      throw failure(world.page, `No element matches "${scope}" after ${seconds(timeout)}.`, {
         hint: 'the last argument is a CSS selector of the element whose text is read, such as "nav.breadcrumb".',
       });
     }
@@ -186,7 +187,7 @@ Then('the element {string} with the attribute {string} and the value containing 
 /**
  * Assert an element is at the top of the viewport: the top of its box is
  * between 0 and 100 pixels from the top of the viewport. The step looks
- * again for up to 5 seconds, so an element still on its way after a smooth
+ * again for up to 5 seconds (the lookup length), so an element still on its way after a smooth
  * scroll gets there.
  *
  * Example #1: Then the element "#header" should be at the top of the viewport
@@ -201,37 +202,26 @@ Then('the element {string} with the attribute {string} and the value containing 
  */
 Then('the element {string} should be at the top of the viewport', async function (sel) {
   const element = this.page.locator(sel).first();
-  const deadline = Date.now() + 5000;
-  let state = 'missing';
-  let top = null;
-  for (;;) {
-    if (await element.count().catch(() => 0)) {
-      const box = await element.boundingBox().catch(() => null);
-      if (box) {
-        top = box.y;
-        state = 'placed';
-        if (top >= 0 && top <= 100) return;
-      } else {
-        state = 'hidden';
-      }
-    } else {
-      state = 'missing';
-    }
-    if (Date.now() >= deadline) break;
-    await this.page.waitForTimeout(100);
-  }
+  const timeout = waitBudget(this, 'lookup');
+  const place = async () => {
+    if (!(await element.count().catch(() => 0))) return { state: 'missing', top: null };
+    const box = await element.boundingBox().catch(() => null);
+    return box ? { state: 'placed', top: box.y } : { state: 'hidden', top: null };
+  };
+  const { state, top } = await readUntil(this, place, (p) => p.state === 'placed' && p.top >= 0 && p.top <= 100, timeout);
+  if (state === 'placed' && top >= 0 && top <= 100) return;
   if (state === 'missing') {
-    throw failure(this.page, `No element matches "${sel}" after 5 seconds.`, {
+    throw failure(this.page, `No element matches "${sel}" after ${seconds(timeout)}.`, {
       hint: elementRegistryHint(this, sel, 'the element "{selector}" should be at the top of the viewport') ||
         'the argument is a CSS selector, such as "#hero" or "header.site-header".',
     });
   }
   if (state === 'hidden') {
-    throw failure(this.page, `The element "${sel}" is on the page but not visible after 5 seconds.`, {
+    throw failure(this.page, `The element "${sel}" is on the page but not visible after ${seconds(timeout)}.`, {
       hint: 'a hidden element has no place in the viewport.',
     });
   }
-  throw failure(this.page, `The element "${sel}" is not at the top of the viewport after 5 seconds.`, {
+  throw failure(this.page, `The element "${sel}" is not at the top of the viewport after ${seconds(timeout)}.`, {
     found: `its top is ${Math.round(top)} px from the top of the viewport`,
     hint: `the step passes when the top of the element is between 0 and 100 pixels from the top of the viewport. To bring it there, use: When I scroll to the element "${sel}"`,
   });

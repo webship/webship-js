@@ -6,7 +6,7 @@
 
 const { Given, When, Then } = require('@cucumber/cucumber');
 const assert = require('assert');
-const { gotoUrl, resolveUrl, waitForPageLoad, smartSettle, failure } = require('./webship');
+const { gotoUrl, resolveUrl, waitForPageLoad, smartSettle, failure, waitBudget, readUntil } = require('./webship');
 
 // ---------------------------------------------------------------------------
 // Sessions / visits
@@ -68,8 +68,8 @@ Given(/^(I am |we are )?on( the)* (homepage|frontpage)$/, async function (pronou
  */
 Given(/^(I am |we are )*on( the)* "([^"]*)?"( page)*$/, async function (pronounCase, theCase, url, pageCase) {
   await gotoUrl(this.page, resolveUrl(this.launchUrl, url));
-  await this.page.waitForSelector('body', { state: 'attached', timeout: 10000 });
-  await waitForPageLoad(this.page);
+  await this.page.waitForSelector('body', { state: 'attached', timeout: waitBudget(this, 'step') });
+  await waitForPageLoad(this.page, waitBudget(this, 'step'));
 });
 
 /**
@@ -197,7 +197,7 @@ async function homepageAddresses(world) {
   if (!world.homepageAddresses) {
     const addresses = [pageAddress(world.launchUrl)];
     try {
-      const response = await world.page.request.get(world.launchUrl, { maxRedirects: 10, failOnStatusCode: false, timeout: 10000 });
+      const response = await world.page.request.get(world.launchUrl, { maxRedirects: 10, failOnStatusCode: false, timeout: waitBudget(world, 'step') });
       const landed = pageAddress(response.url());
       if (!addresses.includes(landed)) addresses.push(landed);
     } catch { /* launchUrl alone */ }
@@ -223,7 +223,7 @@ function rememberHomepageShown(world) {
  * address the browser showed once "I am on the homepage" or "I go to the
  * homepage" had opened it (a home page that rewrites its own address). The
  * query and the fragment do not count, nor a trailing slash. The step waits
- * up to 5 seconds for a navigation in progress (the back button, a redirect
+ * up to 5 seconds (the lookup length) for a navigation in progress (the back button, a redirect
  * after a form). Any other page of the site is not the homepage; assert it
  * with `I should be on "/path"`.
  *
@@ -241,13 +241,9 @@ function rememberHomepageShown(world) {
  */
 Then(/^(I |we )*should( not)* be on( the)* (homepage|frontpage)$/, async function (pronounCase, notCase, theCase, pageCase) {
   const homes = await homepageAddresses(this);
-  const deadline = Date.now() + 5000;
-  for (;;) {
-    const onHome = homes.includes(pageAddress(this.page.url()));
-    if (notCase ? !onHome : onHome) return;
-    if (Date.now() > deadline) break;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
+  const onHome = () => homes.includes(pageAddress(this.page.url()));
+  const wanted = !notCase;
+  if (await readUntil(this, onHome, (home) => home === wanted, waitBudget(this, 'lookup')) === wanted) return;
   throw failure(this.page, notCase
     ? 'Expected not to be on the homepage, but the page is the homepage.'
     : 'Expected to be on the homepage, but the page is another one.', {

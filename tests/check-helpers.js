@@ -181,6 +181,34 @@ test('eventually: a failure without a page names none', async () => {
   assert.doesNotMatch(message, /Page:/);
 });
 
+test('readUntil: returns the value that passed', async () => {
+  let reads = 0;
+  const value = await helpers.readUntil(world(undefined), () => { reads += 1; return reads; }, (n) => n >= 3);
+  assert.strictEqual(value, 3);
+});
+
+test('readUntil: a miss returns the last value read within the length, without throwing', async (page) => {
+  await page.goto('/helpers-wait.html');
+  const started = Date.now();
+  const value = await helpers.readUntil(world(page), () => page.locator('#total').textContent(), (text) => money(text) === 99, 700);
+  const took = Date.now() - started;
+  assert.strictEqual(value, '$0.00');
+  assert.ok(took >= 600 && took < 3000, `it took ${took} ms for a length of 700 ms`);
+});
+
+test('readUntil: the length defaults to the configured step length', async () => {
+  const started = Date.now();
+  const value = await helpers.readUntil(world(undefined, { timeouts: { step: 500 } }), () => 'no', (v) => v === 'yes');
+  const took = Date.now() - started;
+  assert.strictEqual(value, 'no');
+  assert.ok(took >= 400 && took < 2500, `it took ${took} ms for a step length of 500 ms`);
+});
+
+test('readUntil: a read that always throws gives undefined', async () => {
+  const value = await helpers.readUntil(world(undefined), () => { throw new Error('not ready'); }, () => true, 300);
+  assert.strictEqual(value, undefined);
+});
+
 test('waitOut: waits the length it is given', async (page) => {
   await page.goto('/helpers-wait.html');
   const started = Date.now();

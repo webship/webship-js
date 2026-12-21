@@ -4,7 +4,7 @@
 // press, click (text / attr / row / link follow), and file attach.
 
 const { When } = require('@cucumber/cucumber');
-const { buildSelector, friendly, resolveAssetFile, registeredNameHint } = require('./webship');
+const { buildSelector, friendly, resolveAssetFile, registeredNameHint, waitBudget } = require('./webship');
 
 // Wrap a Playwright action with a friendlier error pointing at the
 // failing locator + Gherkin step. Pass `label` describing the step
@@ -157,6 +157,7 @@ When(/^(I |we )*click "([^"]*)?" in( the)* "([^"]*)?" row$/, async function (pro
  */
 When(/^(I |we )*follow "([^"]*)"$/, async function (pronounCase, link) {
   const page = this.page;
+  const timeout = waitBudget(this, 'lookup');
   await actOrExplain('follow link', link, async () => {
     const matches = page.getByRole('link', { name: link, exact: true }).or(
       page.locator('a').filter({ hasText: wholeText(link) })
@@ -165,7 +166,7 @@ When(/^(I |we )*follow "([^"]*)"$/, async function (pronounCase, link) {
     // menu kept in the page) puts a hidden copy first: the link a person sees
     // and follows is the first visible one.
     const visible = matches.filter({ visible: true }).first();
-    if (await visible.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false)) {
+    if (await visible.waitFor({ state: 'visible', timeout }).then(() => true, () => false)) {
       await visible.click();
       return;
     }

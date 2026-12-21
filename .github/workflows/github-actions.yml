@@ -71,6 +71,9 @@ jobs:
       - name: Check that a wait runs for the time the scenario gives it
         run: npm run test:time-limit
 
+      - name: Check that the built-in steps wait for the configured lengths
+        run: npm run test:wait-lengths
+
       - name: Check the helpers for step packs
         run: npm run test:helpers
 

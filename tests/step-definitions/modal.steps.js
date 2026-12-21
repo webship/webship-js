@@ -22,13 +22,16 @@ const {
   friendly,
   failure,
   isTimeout,
+  waitBudget,
+  seconds,
 } = require('./webship');
 
 // The controls a modal is acted on through by their text.
 const MODAL_CONTROLS = 'button, a, [role="button"], input[type="button"], input[type="submit"], .btn';
 
 /**
- * The modal that is open, waiting up to 5 seconds for one. When none is
+ * The modal that is open, waiting for one up to the lookup length
+ * (`worldParameters.timeouts.lookup`, 5 seconds by default). When none is
  * open, the step fails at once with what it wanted to do, the modal selector
  * it tried and a hint, instead of a long wait and "the page took too long".
  *
@@ -37,11 +40,12 @@ const MODAL_CONTROLS = 'button, a, [role="button"], input[type="button"], input[
  * @returns {Promise<import('playwright').Locator>}
  */
 async function openModal(world, action) {
+  const timeout = waitBudget(world, 'lookup');
   try {
-    await waitForModalState(world.page, 'visible', 5000, world);
+    await waitForModalState(world.page, 'visible', timeout, world);
   } catch (e) {
     if (!isTimeout(e)) throw e;
-    throw failure(world.page, 'No modal is open: none was visible after 5 seconds.', {
+    throw failure(world.page, `No modal is open: none was visible after ${seconds(timeout)}.`, {
       hint: `the step wanted to ${action}. Open the modal first, or wait for it: When I wait for the modal to appear. Modals are found with "${getModalSelector(world)}"; register a "modal" CSS selector for other markup.`,
     });
   }
@@ -49,7 +53,7 @@ async function openModal(world, action) {
 }
 
 /**
- * Wait up to 5 seconds for an element of the open modal to be visible; fail
+ * Wait up to the lookup length for an element of the open modal to be visible; fail
  * plainly, with what the modal offers, when it does not show.
  *
  * @param {Object} world
@@ -61,7 +65,7 @@ async function openModal(world, action) {
  */
 async function inModal(world, modal, target, message, hint) {
   try {
-    await target.waitFor({ state: 'visible', timeout: 5000 });
+    await target.waitFor({ state: 'visible', timeout: waitBudget(world, 'lookup') });
   } catch (e) {
     if (!isTimeout(e)) throw e;
     const names = await modal.locator(MODAL_CONTROLS).evaluateAll((els) => els
@@ -216,9 +220,9 @@ Then('the modal should not contain {string}', async function (text) {
 /**
  * Click a button or link inside a modal dialog by its visible text.
  *
- * Waits up to 5 seconds for a modal to be open; when none is, the step fails
+ * Waits up to 5 seconds (the lookup length) for a modal to be open; when none is, the step fails
  * with "No modal is open". A button or link the open modal does not have
- * fails within 5 seconds, listing the ones it has.
+ * fails within 5 seconds (the lookup length), listing the ones it has.
  *
  * Example #1: When I click "Confirm" in the modal
  * Example #2: When I click "Cancel" in the modal dialog
@@ -233,7 +237,7 @@ When(/^(I |we )*click "([^"]*)?"( button)* in( the)* modal( dialog)*$/, async fu
   await inModal(this, modal, target, `The open modal has no button or link "${buttonText}".`,
     'name the button by its visible text. For a button without text, use: I click on "<selector>" in the modal');
   try {
-    await target.click({ timeout: 5000 });
+    await target.click({ timeout: waitBudget(this, 'lookup') });
   } catch (e) {
     throw friendly({
       action: `click "${buttonText}" in the modal`,
@@ -267,7 +271,7 @@ When(/^(I |we )*click on "([^"]*)" in the modal$/, async function (pronoun, sele
   await inModal(this, modal, target, `The open modal has no visible element "${selector}".`,
     'the selector is looked for inside the open modal only; to click by visible text, use: I click "<text>" in the modal');
   try {
-    await target.click({ timeout: 5000 });
+    await target.click({ timeout: waitBudget(this, 'lookup') });
   } catch (e) {
     throw friendly({
       action: `click on "${selector}" in the modal`,
@@ -279,7 +283,7 @@ When(/^(I |we )*click on "([^"]*)" in the modal$/, async function (pronoun, sele
 
 /**
  * Close or dismiss a modal dialog (uses close button, or Escape fallback).
- * When no modal is open within 5 seconds, the step fails with "No modal is
+ * When no modal is open within 5 seconds (the lookup length), the step fails with "No modal is
  * open".
  *
  * Example #1: When I close the modal
@@ -294,7 +298,7 @@ When(/^(I |we )*(close|dismiss)( the)* modal( dialog)*$/, async function (pronou
   try {
     const closeBtn = modal.locator('.close, .modal-close, [data-dismiss="modal"], [aria-label="Close"], .btn-close, button[class*="close"]').first();
     if (await closeBtn.isVisible()) {
-      await closeBtn.click({ timeout: 5000 });
+      await closeBtn.click({ timeout: waitBudget(this, 'lookup') });
     } else {
       await modal.press('Escape');
     }

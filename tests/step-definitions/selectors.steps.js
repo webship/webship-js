@@ -1,6 +1,6 @@
 'use strict';
 
-const { friendly, failure, breakpoint } = require('./webship');
+const { friendly, failure, breakpoint, waitBudget } = require('./webship');
 
 // ---------------------------------------------------------------------------
 // Webship-JS — Selectors step definitions
@@ -818,7 +818,7 @@ Then(/^(I |we )*see visible ([a-zA-Z0-9 ,\-]+)$/, async function (pronounCase, s
   for (const name of names) {
     const sel = resolveSelector(this, name);
     // Playwright native auto-retrying assertion — waits until the locator becomes visible.
-    try { await this.page.locator(sel).first().waitFor({ state: 'visible', timeout: 5000 }); }
+    try { await this.page.locator(sel).first().waitFor({ state: 'visible', timeout: waitBudget(this, 'lookup') }); }
     catch { errors.push(`"${name}" (${sel}) is not visible`); }
   }
   if (errors.length > 0) throw friendly(errors.join('\n'));
@@ -844,7 +844,7 @@ Then(/^(I |we )*(don't|do not) see ([a-zA-Z0-9 ,\-]+)$/, async function (pronoun
   for (const name of names) {
     const sel = resolveSelector(this, name);
     // Playwright native auto-retrying assertion — waits until the locator is detached or hidden.
-    try { await this.page.locator(sel).first().waitFor({ state: 'hidden', timeout: 5000 }); }
+    try { await this.page.locator(sel).first().waitFor({ state: 'hidden', timeout: waitBudget(this, 'lookup') }); }
     catch { errors.push(`"${name}" (${sel}) is visible (expected hidden)`); }
   }
   if (errors.length > 0) throw friendly(errors.join('\n'));
@@ -869,10 +869,11 @@ Then(/^(I |we )*see ([a-zA-Z0-9 ,\-]+) has focus$/, async function (pronounCase,
   const sel = resolveSelector(this, name);
   const loc = this.page.locator(sel).first();
   // Playwright native auto-retrying focus check via waitForFunction.
+  const timeout = waitBudget(this, 'lookup');
   try {
-    await loc.waitFor({ state: 'attached', timeout: 5000 });
+    await loc.waitFor({ state: 'attached', timeout });
     const handle = await loc.elementHandle();
-    await this.page.waitForFunction((el) => el === document.activeElement, handle, { timeout: 5000 });
+    await this.page.waitForFunction((el) => el === document.activeElement, handle, { timeout });
   } catch {
     throw friendly(`"${name}" (${sel}) does not have focus`);
   }

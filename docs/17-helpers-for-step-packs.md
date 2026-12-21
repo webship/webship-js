@@ -29,6 +29,7 @@ against the example pages of this repo (`npm run test:helpers-example`, with
 | --- | --- |
 | [`waitBudget(world, kind)`](#waitbudget) | The configured length of a wait. |
 | [`eventually(world, read, test, options)`](#eventually) | Wait until a value read in Node passes a check. |
+| [`readUntil(world, read, test, timeout)`](#readuntil) | The same wait, returning the last value read for a failure of the step's own. |
 | [`waitOut(world, ms, what)`](#waitout) | Wait out a delay the app itself requires. |
 | [`OWN_LENGTH`, `withinTimeLimit(ms, what, work)`](#own_length-and-withintimelimit) | A step whose length the scenario gives. |
 | [`clickLocator(page, loc, name, options)`](#clicklocator) | Click a located element, with a failure that says why not. |
@@ -55,7 +56,8 @@ The configured length of a wait, for every `timeout:` of a pack's steps.
 The env var wins over the key, the key over the default. Every length is kept
 at least 5 s below the step timeout (`WEBSHIP_STEP_TIMEOUT`, 45 s), so the wait
 gives up first and the step's own message reaches the tester. An unknown kind
-fails with the kinds there are.
+fails with the kinds there are. The built-in steps of webship-js read the same
+lengths, so one setting raises the waits of the whole run.
 
 ```js
 Then(/^the report should be ready$/, async function () {
@@ -116,6 +118,24 @@ The total did not become 99.
 For a text on the page, `pageTextLocator(page, text).waitFor(...)` is enough;
 for a probe that must run in the page, `pollPage(page, probe, arg, ms)`.
 `eventually` is for a value Node reads and compares.
+
+## readUntil
+
+```js
+readUntil(world, read, test, timeout = waitBudget(world, 'step')) // → the value that passed, else the last value read
+```
+
+`eventually` for a step that says what went wrong in its own words: it reads
+the value until `test(value)` holds or the length is spent, and returns the
+last value read either way, without throwing. A read that throws counts as
+"not yet"; when no read succeeded, it returns `undefined`.
+
+```js
+const state = await readUntil(this, () => toggle.getAttribute('aria-pressed'), (v) => v === 'true', waitBudget(this, 'lookup'));
+if (state !== 'true') {
+  throw failure(this.page, 'The toggle did not turn on.', { found: `aria-pressed="${state}"`, hint: 'click it once: When I press "Dark mode"' });
+}
+```
 
 ## waitOut
 

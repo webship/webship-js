@@ -1,21 +1,22 @@
 'use strict';
 
-const { friendly, failure, registeredNameHint } = require('./webship');
+const { friendly, failure, registeredNameHint, waitBudget, readUntil } = require('./webship');
 
 // Web-first assertion steps — each matcher polls the live page until the
 // condition holds or the per-step timeout elapses. The assertion IS the
 // wait, so no `wait for AJAX` is required between an action and its check.
 //
 // Pattern (all steps):  "<selector>" should [not] be <state>  [within N seconds]
-// Default budget is 5s; override with the trailing "within N seconds" clause.
+// Default budget is the lookup length (worldParameters.timeouts.lookup, 5 s by
+// default); override with the trailing "within N seconds" clause.
 
 const { Then, When } = require('@cucumber/cucumber');
 const assert = require('assert');
-const { OWN_LENGTH, withinTimeLimit } = require('./wait.steps');
+const { OWN_LENGTH } = require('./wait.steps');
 
-function parseTimeout(secondsStr) {
+function parseTimeout(secondsStr, world) {
   const n = secondsStr ? parseInt(secondsStr, 10) : 0;
-  return n > 0 ? n * 1000 : 5000;
+  return n > 0 ? n * 1000 : waitBudget(world, 'lookup');
 }
 
 // Collapse every run of whitespace (line breaks, tabs, non-breaking spaces) to
@@ -25,30 +26,29 @@ function normalizeText(value) {
   return String(value || '').replace(/\s+/g, ' ').trim();
 }
 
-// Poll fn() until it returns truthy, or timeout. fn() returns a value;
-// `predicate` decides pass/fail. Returns the last value seen. The matchers
-// that call it take OWN_LENGTH: "within 60 seconds" runs past the step
-// timeout, bounded by withinTimeLimit. `context.hint`, when the step was given
-// a name of the selector registry, goes into the failure with the page.
+// Read fn() until `predicate` passes, or timeout, with readUntil() (bounded by
+// withinTimeLimit). Returns the last value seen. The matchers that call it take
+// OWN_LENGTH: "within 60 seconds" runs past the step timeout. A read that
+// throws is seen as its error. `context.hint`, when the step was given a name
+// of the selector registry, goes into the failure with the page.
 async function poll(fn, predicate, timeout, message, context) {
-  return withinTimeLimit(timeout, `The check "${message}"`, async () => {
-    const deadline = Date.now() + timeout;
-    let last;
-    while (Date.now() < deadline) {
-      try {
-        last = await fn();
-        if (predicate(last)) return last;
-      } catch (e) {
-        last = e;
-      }
-      await new Promise((r) => setTimeout(r, 100));
+  let last;
+  let passed = false;
+  const read = async () => {
+    try {
+      last = await fn();
+    } catch (e) {
+      last = e;
     }
-    const seen = typeof last === 'object' ? JSON.stringify(last) : String(last);
-    if (context && context.hint) {
-      throw failure(context.page, `${message}.`, { found: `last seen: ${seen}`, hint: context.hint });
-    }
-    throw friendly(`${message} (last seen: ${seen})`);
-  });
+    return last;
+  };
+  await readUntil(context, read, (v) => !(v instanceof Error) && (passed = !!predicate(v)), timeout);
+  if (passed) return last;
+  const seen = typeof last === 'object' ? JSON.stringify(last) : String(last);
+  if (context && context.hint) {
+    throw failure(context.page, `${message}.`, { found: `last seen: ${seen}`, hint: context.hint });
+  }
+  throw friendly(`${message} (last seen: ${seen})`);
 }
 
 // The " within N seconds" a step was given, to repeat it in a hint.
@@ -82,7 +82,7 @@ async function checkState(locator, state) {
 
 /**
  * Auto-retrying state assertion. Polls the live page until the matcher passes
- * or the budget elapses. Default budget 5 s.
+ * or the budget elapses. Default budget: the lookup length (5 s by default).
  *
  * Example #1: Then "#dashboard" should be visible
  * Example #2: Then ".success-banner" should be visible within 10 seconds
@@ -96,7 +96,7 @@ Then(/^"([^"]*)" should be (visible|hidden|attached|focused|enabled|disabled|edi
   await poll(
     () => checkState(loc, state),
     (v) => v === true,
-    parseTimeout(sec),
+    parseTimeout(sec, this),
     `Expected "${selector}" to be ${state}`,
     registryContext(this, selector, (s) => `"${s}" should be ${state}${within(sec)}`,
       { visible: 'I see visible {name}', hidden: "I don't see {name}", focused: 'I see {name} has focus' }[state])
@@ -118,7 +118,7 @@ Then(/^"([^"]*)" should not be (visible|hidden|attached|focused|enabled|disabled
   await poll(
     () => checkState(loc, state),
     (v) => v === false,
-    parseTimeout(sec),
+    parseTimeout(sec, this),
     `Expected "${selector}" to not be ${state}`,
     registryContext(this, selector, (s) => `"${s}" should not be ${state}${within(sec)}`,
       { visible: "I don't see {name}", hidden: 'I see visible {name}' }[state])
@@ -145,7 +145,7 @@ Then(/^"([^"]*)" should be in the viewport(?: within (\d+) seconds?)?$/, OWN_LEN
           && r.right > 0 && r.left < (window.innerWidth || 0);
     }),
     (v) => v === true,
-    parseTimeout(sec),
+    parseTimeout(sec, this),
     `Expected "${selector}" to be in viewport`,
     registryContext(this, selector, (s) => `"${s}" should be in the viewport${within(sec)}`)
   );
@@ -171,7 +171,7 @@ Then(/^"([^"]*)" should not be in the viewport(?: within (\d+) seconds?)?$/, OWN
           && r.right > 0 && r.left < (window.innerWidth || 0);
     }).catch(() => false),
     (v) => v === false,
-    parseTimeout(sec),
+    parseTimeout(sec, this),
     `Expected "${selector}" to not be in viewport`,
     registryContext(this, selector, (s) => `"${s}" should not be in the viewport${within(sec)}`)
   );
@@ -193,7 +193,7 @@ Then(/^"([^"]*)" should have a count of (\d+)(?: within (\d+) seconds?)?$/, OWN_
   await poll(
     () => loc.count(),
     (v) => v === expected,
-    parseTimeout(sec),
+    parseTimeout(sec, this),
     `Expected "${selector}" count to be ${expected}`,
     registryContext(this, selector, (s) => `"${s}" should have a count of ${expected}${within(sec)}`)
   );
@@ -214,7 +214,7 @@ Then(/^"([^"]*)" should have text "([^"]*)"(?: within (\d+) seconds?)?$/, OWN_LE
   await poll(
     () => loc.textContent(),
     (v) => (v || '').trim() === text,
-    parseTimeout(sec),
+    parseTimeout(sec, this),
     `Expected "${selector}" text to be "${text}"`,
     registryContext(this, selector, (s) => `"${s}" should have text "${text}"${within(sec)}`)
   );
@@ -239,7 +239,7 @@ Then(/^"([^"]*)" should contain text "([^"]*)"(?: within (\d+) seconds?)?$/, OWN
   await poll(
     async () => normalizeText(await loc.textContent()),
     (v) => v.includes(expected),
-    parseTimeout(sec),
+    parseTimeout(sec, this),
     `Expected "${selector}" to contain text "${text}"`,
     registryContext(this, selector, (s) => `"${s}" should contain text "${text}"${within(sec)}`)
   );
@@ -260,7 +260,7 @@ Then(/^"([^"]*)" should have value "([^"]*)"(?: within (\d+) seconds?)?$/, OWN_L
   await poll(
     () => loc.inputValue(),
     (v) => v === value,
-    parseTimeout(sec),
+    parseTimeout(sec, this),
     `Expected "${selector}" value to be "${value}"`,
     registryContext(this, selector, (s) => `"${s}" should have value "${value}"${within(sec)}`)
   );
@@ -281,7 +281,7 @@ Then(/^"([^"]*)" should have attribute "([^"]*)" with value "([^"]*)"(?: within 
   await poll(
     () => loc.getAttribute(attr),
     (v) => v === value,
-    parseTimeout(sec),
+    parseTimeout(sec, this),
     `Expected "${selector}" attribute "${attr}" to be "${value}"`,
     registryContext(this, selector, (s) => `"${s}" should have attribute "${attr}" with value "${value}"${within(sec)}`)
   );
@@ -302,7 +302,7 @@ Then(/^"([^"]*)" should have class "([^"]*)"(?: within (\d+) seconds?)?$/, OWN_L
   await poll(
     () => loc.getAttribute('class'),
     (v) => (v || '').split(/\s+/).includes(cls),
-    parseTimeout(sec),
+    parseTimeout(sec, this),
     `Expected "${selector}" to have class "${cls}"`,
     registryContext(this, selector, (s) => `"${s}" should have class "${cls}"${within(sec)}`)
   );
@@ -337,7 +337,7 @@ Then(/^the "([^"]*)" (button|link|tab|menuitem|checkbox|radio|option) should be 
   await poll(
     () => loc.isVisible(),
     (v) => v === true,
-    parseTimeout(sec),
+    parseTimeout(sec, this),
     `Expected ${role} "${name}" to be visible`
   );
 });

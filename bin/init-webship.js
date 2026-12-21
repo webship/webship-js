@@ -69,8 +69,8 @@ module.exports = {
       },
       // The wait lengths a step pack's own steps read with waitBudget(this,
       // kind), in ms: lookup for an element a step is about to act on,
-      // step for what a step waits to see, page for a page to load. Each
-      // is kept 5 s below the step timeout. Env: WEBSHIP_WAIT_LOOKUP,
+      // step for what a step waits to see, page for a page to load. The
+      // built-in steps read them too. Each is kept 5 s below the step timeout. Env: WEBSHIP_WAIT_LOOKUP,
       // WEBSHIP_WAIT_STEP, WEBSHIP_WAIT_PAGE.
       timeouts: {
         lookup: 5000,
