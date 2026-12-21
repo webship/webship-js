@@ -192,6 +192,86 @@ test('waitOut: a length that is missing fails plainly', async (page) => {
 });
 
 // ---------------------------------------------------------------------------
+// clickLocator and ifShown (#771)
+// ---------------------------------------------------------------------------
+
+const quick = (page) => world(page, { timeouts: { lookup: 800 } });
+
+test('clickLocator: clicks the element through Playwright', async (page) => {
+  await page.goto('/helpers-click.html?welcome=off');
+  await helpers.clickLocator(page, page.getByRole('toolbar').getByRole('button', { name: 'Save' }), 'Save', { world: quick(page) });
+  assert.strictEqual(await page.locator('#draft-status').textContent(), 'Draft saved');
+});
+
+test('clickLocator: an element covered by another names what is on top', async (page) => {
+  await page.goto('/helpers-click.html');
+  await page.getByRole('dialog', { name: 'Welcome' }).waitFor({ state: 'visible' });
+  await rejectsFriendly(helpers.clickLocator(page, page.getByRole('button', { name: 'Save' }), 'Save', { world: quick(page) }),
+    /^Could not click "Save": another element is on top of it: div#welcome\[role=dialog\] "Welcome"\.\n\s+Page: .*helpers-click\.html\n\s+Hint: close what is on top first/);
+});
+
+test('clickLocator: a disabled element says it is disabled', async (page) => {
+  await page.goto('/helpers-click.html?welcome=off');
+  await rejectsFriendly(helpers.clickLocator(page, page.getByRole('button', { name: 'Publish' }), 'Publish', { world: quick(page) }), /^Could not click "Publish": it is disabled\./);
+});
+
+test('clickLocator: a hidden element says it is hidden', async (page) => {
+  await page.goto('/helpers-click.html?welcome=off');
+  await rejectsFriendly(helpers.clickLocator(page, page.locator('#archive'), 'Archive', { world: quick(page) }), /^Could not click "Archive": it is on the page but hidden\.\n[\s\S]*Hint: a control that shows on hover/);
+});
+
+test('clickLocator: nothing that matches says so within the lookup length', async (page) => {
+  await page.goto('/helpers-click.html?welcome=off');
+  const started = Date.now();
+  await rejectsFriendly(helpers.clickLocator(page, page.getByRole('button', { name: 'Print' }), 'Print', { world: quick(page) }), /^Could not click "Print": nothing on the page matches it\./);
+  assert.ok(Date.now() - started < 3000, 'it did not keep to the lookup length');
+});
+
+test('clickLocator: several visible matches are listed', async (page) => {
+  await page.goto('/helpers-click.html?welcome=off');
+  await rejectsFriendly(helpers.clickLocator(page, page.getByRole('button', { name: 'Edit' }), 'Edit', { world: quick(page) }), /^Could not click "Edit": 2 visible elements match it: button "Edit", button "Edit"\.\n[\s\S]*Hint: scope the locator/);
+});
+
+test('clickLocator: a button that shows on hover is clicked once its row is hovered', async (page) => {
+  await page.goto('/helpers-click.html?welcome=off');
+  const row = page.getByRole('row').filter({ hasText: 'Beta' });
+  await row.hover();
+  await helpers.clickLocator(page, row.getByRole('button', { name: 'Delete' }), 'Delete', { world: quick(page) });
+  assert.strictEqual(await page.getByRole('row').filter({ hasText: 'Beta' }).count(), 0);
+});
+
+test('clickLocator: a hint of the step wins over the hint of the cause', async (page) => {
+  await page.goto('/helpers-click.html?welcome=off');
+  await rejectsFriendly(helpers.clickLocator(page, page.getByRole('button', { name: 'Publish' }), 'Publish', { world: quick(page), hint: 'save the draft first: When I save the draft' }), /Hint: save the draft first/);
+});
+
+test('ifShown: waits for an element that shows a moment later and acts on it', async (page) => {
+  await page.goto('/helpers-click.html');
+  const notice = page.getByRole('dialog', { name: 'Welcome' });
+  const shown = await helpers.ifShown(notice, world(page), (match) => match.getByRole('button', { name: 'Close' }).click());
+  assert.strictEqual(shown, true);
+  assert.strictEqual(await notice.isVisible(), false);
+});
+
+test('ifShown: returns false when nothing shows within the length', async (page) => {
+  await page.goto('/helpers-click.html?welcome=off');
+  let acted = false;
+  const started = Date.now();
+  const shown = await helpers.ifShown(page.getByRole('dialog', { name: 'Welcome' }), 700, async () => { acted = true; });
+  assert.strictEqual(shown, false);
+  assert.strictEqual(acted, false);
+  const took = Date.now() - started;
+  assert.ok(took >= 650 && took < 2500, `it took ${took} ms for 700 ms`);
+});
+
+test('ifShown: a length from the World is its lookup length', async (page) => {
+  await page.goto('/helpers-click.html?welcome=off');
+  const started = Date.now();
+  assert.strictEqual(await helpers.ifShown(page.getByRole('dialog', { name: 'Welcome' }), quick(page)), false);
+  assert.ok(Date.now() - started < 2500, 'it did not keep to the lookup length');
+});
+
+// ---------------------------------------------------------------------------
 // Runner
 // ---------------------------------------------------------------------------
 
