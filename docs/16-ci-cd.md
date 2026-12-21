@@ -63,29 +63,30 @@ Job `build` on `ubuntu-latest`, once on Node.js 24 and once on Node.js 26 (`stra
 8. `npm run test:examples` — no browser: every step definition is documented with at least five examples that use it, every example step and every feature step resolves to exactly one definition.
 9. `npm run test:packs` — no browser: every `@webship-js/*-steps` pack on npm (latest) beside this webship-js. One dry run per pack loads every definition and runs that pack's examples and features: no step undefined or ambiguous alone or beside `diffy-steps`, and the count of phrases shared by packs for two systems, for information. The runs go side by side (`WEBSHIP_PACKS_JOBS`, default up to 4) with a capped heap (`WEBSHIP_PACKS_HEAP_MB`, default 2048); only the summary and the problems are printed.
 10. `npm run test:time-limit` — no server: under a short `WEBSHIP_STEP_TIMEOUT`, the waits that take a length and the web-first `within N seconds` matchers run past the step timeout and pass, or fail with their own message.
-11. `npm run test:helpers` — no server: the unit tests of the helpers for step packs ([17](17-helpers-for-step-packs.md)): each helper on the example pages, and each failure with the page, a hint and no call log (it serves its own pages).
-12. `npm run test:paths` — no browser: a feature or a scenario (`file:line`) named on the command line runs alone, and naming none runs the whole suite (dry runs).
-13. `npm run test:attachments` — the print steps (accessibility violations, …) attach what they print to the step in the JSON report.
-14. `npm run test:js-errors` — no server: with warnings captured, the errors check counts errors only and the warnings check warnings only; what a check did not read is reported at the end of the scenario, in warn and in fail mode.
-15. `npm run test:screenshots` — runs a skipped, a pending and a failing scenario and checks that only the failing one leaves a failure screenshot.
-16. `npm run test:assets` — no server: in a project of its own, the attach, XML-file and YAML-file steps read its `tests/assets/` and paths from its root, and a missing file fails plainly.
-17. `npm run test:config` — runs a scenario with a `cucumber.js` whose `worldParameters` carry only the launch URL, and checks that it passes and that the run ends by itself.
-18. `npm run test:exit-report` — no server: the HTML report built at the end of a run is built once with `--parallel`, from a JSON report written elsewhere, and says so in one line when there is none.
-19. `npm run test:breakpoints` — the `@mobile` / `@desktop` tags and the two named-viewport steps open at the sizes of one registry: the config, `WEBSHIP_SELECTORS_BREAKPOINTS`, the breakpoint marked `default: true` and the names a scenario adds.
-20. `npm run test:context` — runs scenarios that restore an auth state and start and stop a video recording, and checks that the new page keeps the viewport of the `@mobile` tag, the smart waits, the cookies, JavaScript-error capture and the request log (it serves its own page).
-21. `npm run test:video` — runs recorded scenarios in the `on`, `on-failure` and `off` modes and checks the video folder: final names with the status in lower case, no temporary `page@….webm` left, `print video path` printing the saved path, a reserved name kept on failure, a stopped recording named by the pattern, `WEBSHIP_VIDEO_SIZE` read.
-22. `npm run test:world` — runs a project World that extends `PlaywrightWorld` with a project step ending in `this.smartSettle()`, then a World that replaces it, and checks the first keeps the `@mobile` viewport and the settle and the second is reported (it serves its own page).
-23. `npm run test:clock` — installs a fake clock and checks that a navigation and a press still settle as soon as the page is quiet, and that advancing a clock nobody installed prints a note (it serves its own page).
-24. `npm run test:settle-verbs` — runs a project's own steps whose words carry a page-changing verb (add, log out, enter, open, delete, save) and checks that the settle after each one waited for the page; `wait for ajax to finish` in lower case is a step (it serves its own page).
-25. `npm run test:timers` — checks that the settle waits for the `setTimeout` timers due within its budget and only those: a page with a one-hour timer settles as soon as it is quiet, a 300 ms timer and one of 2 seconds that change the page are waited for, and neither a 60 s interval nor a 1 s ticker holds a step; the scenarios run three times, with Node's clock as it is, an hour ahead of the page's and an hour behind it (it serves its own pages).
-26. `npm run test:same-origin` — a page posts a form to its own site with `fetch`, and the site answers only a POST that carries the page's `Origin`, as a check against cross-site forms does; a second scenario fills in a field of a frame from another origin (it serves its own pages, on two ports).
-27. `npm start &` — backgrounds the fixture server.
-28. Waits until the server answers on port 8080 (30 seconds at most).
-29. `npm run test:must-fail` — runs the scenarios of `tests/must-fail/`, which must fail, and checks that each fails at its last step with the message it announces, the address of the page and a hint.
-30. `npm run test:helpers-example` — the example project `tests/helpers-example/`: the steps a pack writes with the helpers, against the example pages.
-31. `npm test`.
-32. `npm run test:scaffold` — scaffolds a new project, runs its first `npm test` and one feature named on the command line (see the notes below).
-33. `actions/upload-artifact@v7` — uploads the report, screenshots and videos, on success and on failure.
+11. `npm run test:wait-lengths` — no server: built-in steps under configured wait lengths: with `timeouts.lookup` at 1 second, `I should see`, a web-first matcher without `within N seconds` and a checkbox step give up after 1 second and say so; with `WEBSHIP_WAIT_STEP=14000`, `I wait for "…" to appear` waits for an element that shows after 11 seconds.
+12. `npm run test:helpers` — no server: the unit tests of the helpers for step packs ([17](17-helpers-for-step-packs.md)): each helper on the example pages, and each failure with the page, a hint and no call log (it serves its own pages).
+13. `npm run test:paths` — no browser: a feature or a scenario (`file:line`) named on the command line runs alone, and naming none runs the whole suite (dry runs).
+14. `npm run test:attachments` — the print steps (accessibility violations, …) attach what they print to the step in the JSON report.
+15. `npm run test:js-errors` — no server: with warnings captured, the errors check counts errors only and the warnings check warnings only; what a check did not read is reported at the end of the scenario, in warn and in fail mode.
+16. `npm run test:screenshots` — runs a skipped, a pending and a failing scenario and checks that only the failing one leaves a failure screenshot.
+17. `npm run test:assets` — no server: in a project of its own, the attach, XML-file and YAML-file steps read its `tests/assets/` and paths from its root, and a missing file fails plainly.
+18. `npm run test:config` — runs a scenario with a `cucumber.js` whose `worldParameters` carry only the launch URL, and checks that it passes and that the run ends by itself.
+19. `npm run test:exit-report` — no server: the HTML report built at the end of a run is built once with `--parallel`, from a JSON report written elsewhere, and says so in one line when there is none.
+20. `npm run test:breakpoints` — the `@mobile` / `@desktop` tags and the two named-viewport steps open at the sizes of one registry: the config, `WEBSHIP_SELECTORS_BREAKPOINTS`, the breakpoint marked `default: true` and the names a scenario adds.
+21. `npm run test:context` — runs scenarios that restore an auth state and start and stop a video recording, and checks that the new page keeps the viewport of the `@mobile` tag, the smart waits, the cookies, JavaScript-error capture and the request log (it serves its own page).
+22. `npm run test:video` — runs recorded scenarios in the `on`, `on-failure` and `off` modes and checks the video folder: final names with the status in lower case, no temporary `page@….webm` left, `print video path` printing the saved path, a reserved name kept on failure, a stopped recording named by the pattern, `WEBSHIP_VIDEO_SIZE` read.
+23. `npm run test:world` — runs a project World that extends `PlaywrightWorld` with a project step ending in `this.smartSettle()`, then a World that replaces it, and checks the first keeps the `@mobile` viewport and the settle and the second is reported (it serves its own page).
+24. `npm run test:clock` — installs a fake clock and checks that a navigation and a press still settle as soon as the page is quiet, and that advancing a clock nobody installed prints a note (it serves its own page).
+25. `npm run test:settle-verbs` — runs a project's own steps whose words carry a page-changing verb (add, log out, enter, open, delete, save) and checks that the settle after each one waited for the page; `wait for ajax to finish` in lower case is a step (it serves its own page).
+26. `npm run test:timers` — checks that the settle waits for the `setTimeout` timers due within its budget and only those: a page with a one-hour timer settles as soon as it is quiet, a 300 ms timer and one of 2 seconds that change the page are waited for, and neither a 60 s interval nor a 1 s ticker holds a step; the scenarios run three times, with Node's clock as it is, an hour ahead of the page's and an hour behind it (it serves its own pages).
+27. `npm run test:same-origin` — a page posts a form to its own site with `fetch`, and the site answers only a POST that carries the page's `Origin`, as a check against cross-site forms does; a second scenario fills in a field of a frame from another origin (it serves its own pages, on two ports).
+28. `npm start &` — backgrounds the fixture server.
+29. Waits until the server answers on port 8080 (30 seconds at most).
+30. `npm run test:must-fail` — runs the scenarios of `tests/must-fail/`, which must fail, and checks that each fails at its last step with the message it announces, the address of the page and a hint.
+31. `npm run test:helpers-example` — the example project `tests/helpers-example/`: the steps a pack writes with the helpers, against the example pages.
+32. `npm test`.
+33. `npm run test:scaffold` — scaffolds a new project, runs its first `npm test` and one feature named on the command line (see the notes below).
+34. `actions/upload-artifact@v7` — uploads the report, screenshots and videos, on success and on failure.
 
 `FORCE_COLOR=1` is set on the job so cucumber-js v10 emits ANSI colours.
 
