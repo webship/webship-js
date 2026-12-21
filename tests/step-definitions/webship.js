@@ -181,11 +181,11 @@ async function pollPage(page, probe, arg, timeout, interval) {
  * Returns within `timeout` ms even when nothing on the page ever settles.
  *
  * @param {import('playwright').Page} page    - Page being probed.
- * @param {number} [timeout=10000]            - Total budget in ms.
+ * @param {number} [timeout]                  - Total budget in ms; default waitBudget(undefined, 'step') (10 s).
  * @returns {Promise<void>}
  */
 async function smartSettle(page, timeout) {
-  const total = typeof timeout === 'number' && timeout > 0 ? timeout : 10000;
+  const total = typeof timeout === 'number' && timeout > 0 ? timeout : waitBudget(undefined, 'step');
   const deadline = Date.now() + total;
 
   // Milliseconds left in the budget. Never handed to Playwright directly: a
@@ -278,13 +278,13 @@ function getModalLocator(page, world) {
  *
  * @param {import('playwright').Page} page
  * @param {'visible'|'hidden'} state
- * @param {number} [timeout=10000]
+ * @param {number} [timeout] - Default waitBudget(world, 'step') (10 s).
  * @param {WebshipWorld} world
  * @returns {Promise<void>}
  */
 async function waitForModalState(page, state, timeout, world) {
   const sel = getModalSelector(world);
-  const total = typeof timeout === 'number' && timeout > 0 ? timeout : 10000;
+  const total = typeof timeout === 'number' && timeout > 0 ? timeout : waitBudget(world, 'step');
   if (state === 'visible') {
     await page.waitForFunction(
       (s) => Array.from(document.querySelectorAll(s)).some((el) => {
@@ -559,17 +559,17 @@ async function fillField(page, field, value, world) {
   value = value === undefined || value === null ? '' : String(value);
   const byLabel = page.getByLabel(field, { exact: true });
   if (await byLabel.count() > 0) {
-    await fillLocator(page, await oneVisible(byLabel), value, field);
+    await fillLocator(page, await oneVisible(byLabel), value, field, world);
     return;
   }
   const byPlaceholder = page.getByPlaceholder(field, { exact: true });
   if (await byPlaceholder.count() > 0) {
-    await fillLocator(page, byPlaceholder, value, field);
+    await fillLocator(page, byPlaceholder, value, field, world);
     return;
   }
   const byName = page.locator(`[name="${field}"]`).first();
   if (await byName.count() > 0) {
-    await fillLocator(page, byName, value, field);
+    await fillLocator(page, byName, value, field, world);
     return;
   }
   throw failure(page, `Could not find a field for "${field}".`, {
@@ -580,19 +580,22 @@ async function fillField(page, field, value, world) {
 
 /**
  * Fill the field a step found. A field that is hidden, disabled or read-only,
- * or that is not on the page, fails the step within 5 seconds with what is
- * wrong with it, the page and a hint, instead of Playwright's raw timeout.
+ * or that is not on the page, fails the step within the lookup length
+ * (`waitBudget(world, 'lookup')`, 5 seconds by default) with what is wrong
+ * with it, the page and a hint, instead of Playwright's raw timeout.
  *
  * @param {import('playwright').Page} page
  * @param {import('playwright').Locator} loc - The field.
  * @param {string} value - Value to type; null or undefined fills an empty value.
  * @param {string} name - How the step named the field, for the message.
+ * @param {WebshipWorld} [world] - The World of the step, for its wait lengths.
  * @returns {Promise<void>}
  */
-async function fillLocator(page, loc, value, name) {
+async function fillLocator(page, loc, value, name, world) {
   const text = value === undefined || value === null ? '' : String(value);
+  const timeout = waitBudget(world, 'lookup');
   try {
-    await loc.fill(text, { timeout: 5000 });
+    await loc.fill(text, { timeout });
     return;
   } catch (e) {
     let state = '';
@@ -603,7 +606,7 @@ async function fillLocator(page, loc, value, name) {
       else if (!(await loc.first().isEditable({ timeout: 1000 }))) state = 'read-only';
     } catch { /* the page changed while it was looked at */ }
     if (state === 'missing') {
-      throw failure(page, `No field with "${name}" was found after 5 seconds.`, {
+      throw failure(page, `No field with "${name}" was found after ${seconds(timeout)}.`, {
         hint: 'by attribute the step reads the text as the attribute it names, else as an id, a class, a name, a test id, an aria-label, a value, a placeholder or a title; a text that starts with #, . or [ is a CSS selector.',
       });
     }
@@ -645,22 +648,21 @@ async function getLocatorText(locator) {
  *
  * @param {import('playwright').Page} page - Page being probed.
  * @param {string} name                    - Label text or CSS selector.
- * @param {number} [timeout=5000]          - How long to look, in ms.
+ * @param {number} [timeout]               - How long to look, in ms; default waitBudget(undefined, 'lookup') (5 s).
  * @returns {Promise<import('playwright').Locator|null>} The element, or null when neither was found in time.
  */
 async function locateByLabelOrSelector(page, name, timeout) {
-  const deadline = Date.now() + (typeof timeout === 'number' && timeout > 0 ? timeout : 5000);
+  const length = typeof timeout === 'number' && timeout > 0 ? timeout : waitBudget(undefined, 'lookup');
   const labels = page.getByText(name, { exact: true });
-  for (;;) {
+  const find = async () => {
     const forIds = await labels.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('for'))).catch(() => []);
     const forId = forIds.find((id) => id);
     if (forId) return page.locator(`[id="${forId.replace(/["\\]/g, '\\$&')}"]`).first();
     // A label text is rarely a valid selector: an invalid one matches nothing.
     const bySelector = await page.locator(name).count().catch(() => 0);
-    if (bySelector > 0) return page.locator(name).first();
-    if (Date.now() >= deadline) return null;
-    await page.waitForTimeout(100);
-  }
+    return bySelector > 0 ? page.locator(name).first() : null;
+  };
+  return (await readUntil({ page }, find, (loc) => !!loc, length)) || null;
 }
 
 // The package's own tests/assets/: read last, so that a file only the package
@@ -1016,11 +1018,13 @@ function isTimeout(error) {
  * @param {import('playwright').Locator} loc - The input (one element).
  * @param {boolean} wanted                   - true to check / select, false to uncheck.
  * @param {Object} [options]
- * @param {number} [options.timeout]         - For Playwright's check() / uncheck().
+ * @param {number} [options.timeout]         - For Playwright's check() / uncheck(), and for the control to reach the state after a label click (default waitBudget(world, 'lookup'), 5 s).
+ * @param {WebshipWorld} [options.world]     - The World of the step, for its wait lengths.
  * @returns {Promise<void>}
  */
 async function setChecked(loc, wanted, options) {
   const timeout = options && options.timeout;
+  const world = options && options.world;
   await loc.waitFor({ state: 'attached', timeout });
   const label = (await loc.evaluateHandle((el) => {
     const own = (el.labels && el.labels[0]) || el.closest('label');
@@ -1038,12 +1042,9 @@ async function setChecked(loc, wanted, options) {
     return;
   }
   if ((await loc.isChecked()) !== wanted) await label.click({ timeout });
-  const deadline = Date.now() + 5000;
-  while ((await loc.isChecked()) !== wanted) {
-    if (Date.now() > deadline) {
-      throw new Error(`clicking its label left it ${wanted ? 'unchecked' : 'checked'}`);
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
+  const reached = await readUntil(world, () => loc.isChecked(), (checked) => checked === wanted, timeout || waitBudget(world, 'lookup'));
+  if (reached !== wanted) {
+    throw new Error(`clicking its label left it ${wanted ? 'unchecked' : 'checked'}`);
   }
 }
 
@@ -1289,6 +1290,29 @@ async function eventually(world, read, test, options) {
       hint: o.hint || `check the value the step expects; on a slow runner, raise worldParameters.timeouts.step (WEBSHIP_WAIT_STEP).`,
     });
   });
+}
+
+/**
+ * Read a value until it passes a check or the length is spent, and return the
+ * last value read either way: `eventually()` for a step that reports a miss
+ * with its own message (what it found, which state the element was in).
+ * A read that throws counts as "not yet"; when no read succeeded, the result
+ * is undefined.
+ *
+ * @param {WebshipWorld} world                     - The World of the step (its page and worldParameters).
+ * @param {function(): *} read                     - Reads the value; may be async.
+ * @param {function(*): boolean} test              - True when the value is the one waited for.
+ * @param {number} [timeout]                       - Length in ms; default waitBudget(world, 'step').
+ * @returns {Promise<*>} The value that passed, else the last value read.
+ */
+async function readUntil(world, read, test, timeout) {
+  let last;
+  try {
+    return await eventually(world, async () => (last = await read()), test, { timeout });
+  } catch {
+    // The length is spent: the caller reports the last value.
+    return last;
+  }
 }
 
 /**
@@ -1732,6 +1756,8 @@ async function readRows(locator, options) {
 module.exports = {
   waitBudget,
   eventually,
+  readUntil,
+  seconds,
   waitOut,
   OWN_LENGTH,
   withinTimeLimit,

@@ -1,6 +1,6 @@
 'use strict';
 
-const { friendly, failure, isTimeout, buildSelector, fillLocator, pageTextLocator } = require('./webship');
+const { friendly, failure, isTimeout, buildSelector, fillLocator, pageTextLocator, waitBudget, seconds, readUntil } = require('./webship');
 
 // Iframe / frame steps backed by Playwright's `frameLocator` API.
 //
@@ -19,7 +19,9 @@ function frameRoot(world) {
 /**
  * Make the iframe that `sel` names the active scope. While an iframe is
  * active, an iframe inside it that matches is taken first, else one of the
- * page; both are looked for during up to 5 seconds while the frames load.
+ * page; both are looked for during up to the lookup length
+ * (`worldParameters.timeouts.lookup`, 5 seconds by default) while the frames
+ * load.
  * When neither shows, the iframe of the page is kept, and the next step that
  * acts in it says what is missing.
  *
@@ -32,15 +34,13 @@ async function switchToFrame(world, sel) {
   if (world.frame) {
     const nested = world.frame.locator(sel);
     const top = world.page.locator(sel);
-    const deadline = Date.now() + 5000;
-    for (;;) {
-      if (await nested.count().catch(() => 0)) {
-        world.frame = world.frame.frameLocator(sel);
-        return;
-      }
-      if (await top.count().catch(() => 0)) break;
-      if (Date.now() >= deadline) break;
-      await world.page.waitForTimeout(100);
+    const where = async () => {
+      if (await nested.count().catch(() => 0)) return 'nested';
+      return (await top.count().catch(() => 0)) ? 'page' : null;
+    };
+    if (await readUntil(world, where, (w) => !!w, waitBudget(world, 'lookup')) === 'nested') {
+      world.frame = world.frame.frameLocator(sel);
+      return;
     }
   }
   world.frame = fromPage;
@@ -211,7 +211,7 @@ When(/^(I |we )*click "([^"]*)" by attr inside the iframe$/, async function (pro
 /**
  * Fill a field inside the active iframe, found by the exact text of its
  * label, by its placeholder, by its name or by its id, like the fill step of
- * the page. A field that is not found within 5 seconds, or that is hidden,
+ * the page. A field that is not found within 5 seconds (the lookup length), or that is hidden,
  * disabled or read-only, fails the step with what is wrong.
  *
  * Example #1: When I fill in "card_number" with "4242 4242 4242 4242" inside the iframe
@@ -230,22 +230,23 @@ When(/^(I |we )*fill in "([^"]*)" with "([^"]*)" inside the iframe$/, async func
     .or(root.locator(`[name="${q}"]`))
     .or(root.locator(`[id="${q}"]`))
     .first();
+  const timeout = waitBudget(this, 'lookup');
   try {
-    await loc.waitFor({ state: 'attached', timeout: 5000 });
+    await loc.waitFor({ state: 'attached', timeout });
   } catch (e) {
     if (!isTimeout(e)) throw e;
-    throw failure(this.page, `No field with the label, the placeholder, the name or the id "${field}" was found inside the iframe after 5 seconds.`, {
+    throw failure(this.page, `No field with the label, the placeholder, the name or the id "${field}" was found inside the iframe after ${seconds(timeout)}.`, {
       hint: `name the field by the exact text of its label, its placeholder, its name or its id. ${noFrameHint(this)}`,
     });
   }
-  await fillLocator(this.page, loc, value, field);
+  await fillLocator(this.page, loc, value, field, this);
 });
 
 /**
  * Assert a text is inside the active iframe. The iframe's text is read the
  * way `I should see` reads the page: letter case ignored, white space
  * collapsed, a text inside an element as well as its whole text, the text of
- * hidden elements included. Waits up to 5 seconds for the text to come.
+ * hidden elements included. Waits up to 5 seconds (the lookup length) for the text to come.
  *
  * Example #1: Then I should see "Payment received" inside the iframe
  * Example #2: Then I should see "Welcome" inside the iframe
@@ -255,11 +256,12 @@ When(/^(I |we )*fill in "([^"]*)" with "([^"]*)" inside the iframe$/, async func
  *
  */
 Then(/^I should see "([^"]*)" inside the iframe$/, async function (text) {
+  const timeout = waitBudget(this, 'lookup');
   try {
-    await pageTextLocator(frameRoot(this), text).waitFor({ state: 'attached', timeout: 5000 });
+    await pageTextLocator(frameRoot(this), text).waitFor({ state: 'attached', timeout });
   } catch (e) {
     if (!isTimeout(e)) throw e;
-    throw failure(this.page, `The text "${text}" was not found inside the iframe after 5 seconds.`, {
+    throw failure(this.page, `The text "${text}" was not found inside the iframe after ${seconds(timeout)}.`, {
       hint: `check the spelling; letter case is ignored. ${noFrameHint(this)}`,
     });
   }
@@ -267,7 +269,7 @@ Then(/^I should see "([^"]*)" inside the iframe$/, async function (text) {
 
 /**
  * Assert a text is NOT inside the active iframe, read as `I should see
- * "…" inside the iframe` reads it. Waits up to 5 seconds for the text to go.
+ * "…" inside the iframe` reads it. Waits up to 5 seconds (the lookup length) for the text to go.
  *
  * Example #1: Then I should not see "Error" inside the iframe
  * Example #2: Then I should not see "Declined" inside the iframe
@@ -277,12 +279,13 @@ Then(/^I should see "([^"]*)" inside the iframe$/, async function (text) {
  *
  */
 Then(/^I should not see "([^"]*)" inside the iframe$/, async function (text) {
+  const timeout = waitBudget(this, 'lookup');
   try {
-    await pageTextLocator(frameRoot(this), text).waitFor({ state: 'detached', timeout: 5000 });
+    await pageTextLocator(frameRoot(this), text).waitFor({ state: 'detached', timeout });
   } catch (e) {
     if (!isTimeout(e)) throw e;
     throw failure(this.page, `The text "${text}" is inside the iframe, but it should not be.`, {
-      hint: `the step ignores letter case and reads all the text of the iframe, the text of hidden elements included; it waited 5 seconds for the text to go. ${noFrameHint(this)}`,
+      hint: `the step ignores letter case and reads all the text of the iframe, the text of hidden elements included; it waited ${seconds(timeout)} for the text to go. ${noFrameHint(this)}`,
     });
   }
 });

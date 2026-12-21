@@ -56,6 +56,7 @@ suite — nearly every bundled feature loads a static fixture from `examples/`.
 | `npm run test:breakpoints` | The `@mobile` / `@desktop` tags, `set the viewport to the "…" breakpoint` and `viewing the site on a … screen` read one breakpoint registry (config, `WEBSHIP_SELECTORS_BREAKPOINTS`, `default: true`). |
 | `npm run test:report` | No server: generates an HTML report from a small JSON and checks it — no third-party icon, the project's own version, the place of execution. |
 | `npm run test:dry-run` | No server: a dry run with the pretty formatter prints the steps, `? undefined` and the summary, with no `- skipped` line for each hook or step. |
+| `npm run test:wait-lengths` | No server: built-in steps wait for the lengths of `worldParameters.timeouts` and `WEBSHIP_WAIT_*`, not lengths of their own. |
 | `npm run test:time-limit` | No server: the waits that take a length and the web-first `within N seconds` matchers run past `WEBSHIP_STEP_TIMEOUT` and pass, or fail with their own message. |
 | `npm run test:js-errors` | No server: with warnings captured, the errors check counts errors only and the warnings check warnings only; what a check did not read is reported at the end of the scenario. |
 | `npm run test:assets` | No server: in a project of its own, the attach, XML-file and YAML-file steps read its `tests/assets/` and paths from its root; a missing file fails plainly. |
@@ -154,8 +155,10 @@ Everything shared lives here; every `*.steps.js` does
   `formatRelativeDate`), and the error builders (`friendly`, `humanize`).
 * **Helpers for step packs** (exported, `docs/17-helpers-for-step-packs.md`):
   what a pack's own steps wait, click, type and read with — `waitBudget`
-  (the configured wait lengths of `worldParameters.timeouts`), `eventually`
-  (a value read in Node, waited for), `waitOut` (the one sanctioned wait,
+  (the configured wait lengths of `worldParameters.timeouts`, which the
+  built-in steps read too), `eventually` (a value read in Node, waited for),
+  `readUntil` (the same wait, returning the last value for a step's own
+  failure), `waitOut` (the one sanctioned wait,
   for a delay the app requires), `OWN_LENGTH` and `withinTimeLimit`,
   `clickLocator` (a friendly click that says why not), `ifShown` (act on
   an element that shows only sometimes), `typeLocator` (type into a box that

@@ -48,6 +48,7 @@
     "test:packs": "node tests/check-packs.js",
     "test:paths": "node tests/check-paths.js",
     "test:time-limit": "node tests/check-time-limit.js",
+    "test:wait-lengths": "node tests/check-wait-lengths.js",
     "test:helpers": "node tests/check-helpers.js",
     "test:helpers-example": "WEBSHIP_REPORT_DISABLE=1 cucumber-js --config tests/helpers-example/cucumber.js",
     "generate-reports": "node ./bin/generate-reports.js",

@@ -4,7 +4,7 @@
 
 const { Given, When, Then } = require('@cucumber/cucumber');
 const assert = require('assert');
-const { friendly, failure, fillLocator, humanize, isTimeout, setChecked } = require('./webship');
+const { friendly, failure, fillLocator, humanize, isTimeout, setChecked, waitBudget, seconds, readUntil } = require('./webship');
 
 // Resolve a field by label, name, id, or selector.
 function fieldLocator(page, field) {
@@ -114,15 +114,11 @@ function findDatetimeInput({ label, type, half }) {
 }
 
 // Resolve the date or the time input of a datetime field named by its label
-// (see findDatetimeInput), waiting up to 5 seconds for it.
-async function datetimePart(page, label, type, half) {
-  const deadline = Date.now() + 5000;
-  for (;;) {
-    const path = await page.evaluate(findDatetimeInput, { label, type, half: half || null }).catch(() => null);
-    if (path) return page.locator(path);
-    if (Date.now() >= deadline) break;
-    await page.waitForTimeout(100);
-  }
+// (see findDatetimeInput), waiting for it up to the lookup length.
+async function datetimePart(page, label, type, half, world) {
+  const find = () => page.evaluate(findDatetimeInput, { label, type, half: half || null }).catch(() => null);
+  const path = await readUntil(world || { page }, find, (p) => !!p, waitBudget(world, 'lookup'));
+  if (path) return page.locator(path);
   throw failure(page, `The datetime field "${label}" has no ${half ? half + ' ' : ''}${type} input.`, {
     hint: `the field is named by the exact text of its label or of the legend of its fieldset; its ${type} input is the one inside the label, the one the label is for, or one that follows the label before the next field. An input whose name or aria-label contains "${label}" is found too.`,
   });
@@ -159,8 +155,9 @@ const CONTROLS = {
  * @param {'checkbox'|'radio'|'field'} kind
  * @returns {Promise<import('playwright').Locator>}
  */
-async function locateControl(page, name, kind) {
+async function locateControl(page, name, kind, world) {
   const spec = CONTROLS[kind];
+  const timeout = waitBudget(world, 'lookup');
   const q = String(name).replace(/["\\]/g, '\\$&');
   const ofKind = page.locator(spec.css);
   let named = page.getByLabel(name, { exact: true }).and(ofKind);
@@ -169,13 +166,13 @@ async function locateControl(page, name, kind) {
   // failing it.
   for (const loc of [named.or(page.locator(name)).first(), named.first()]) {
     try {
-      await loc.waitFor({ state: 'attached', timeout: 5000 });
+      await loc.waitFor({ state: 'attached', timeout });
       return loc;
     } catch (e) {
       if (isTimeout(e)) break;
     }
   }
-  throw failure(page, `No ${spec.noun} with ${spec.says} "${name}" was found after 5 seconds.`, {
+  throw failure(page, `No ${spec.noun} with ${spec.says} "${name}" was found after ${seconds(timeout)}.`, {
     hint: `name the ${spec.noun} by the exact text of its label, ${spec.by.map((a) => `its ${a}`).join(', ')}, or by a CSS selector such as "#id" or "input[name=…]".`,
   });
 }
@@ -190,10 +187,10 @@ async function locateControl(page, name, kind) {
  */
 async function assertChoice(world, name, kind, wanted) {
   const spec = CONTROLS[kind];
-  const loc = await locateControl(world.page, name, kind);
+  const loc = await locateControl(world.page, name, kind, world);
   let checked;
   try {
-    checked = await loc.isChecked({ timeout: 5000 });
+    checked = await loc.isChecked({ timeout: waitBudget(world, 'lookup') });
   } catch (e) {
     throw failure(world.page, `Could not read whether the ${spec.noun} "${name}" is ${spec.state}.`, {
       hint: `${humanize(e)}; the element the step found may not be a ${spec.noun}.`,
@@ -218,9 +215,9 @@ async function assertChoice(world, name, kind, wanted) {
  */
 async function setChoice(world, name, kind, action) {
   const spec = CONTROLS[kind];
-  const loc = await locateControl(world.page, name, kind);
+  const loc = await locateControl(world.page, name, kind, world);
   try {
-    await setChecked(loc, action === 'check', { timeout: 5000 });
+    await setChecked(loc, action === 'check', { timeout: waitBudget(world, 'lookup'), world });
   } catch (e) {
     throw failure(world.page, `Could not ${action === 'check' && kind === 'radio' ? 'select' : action} the ${spec.noun} "${name}".`, {
       hint: `${humanize(e)}; a ${spec.noun} that is hidden or disabled cannot be changed.`,
@@ -332,10 +329,11 @@ Then('the field {string} should have {string} state', async function (field, sta
     });
   }
   const loc = await getField(this.page, field);
+  const timeout = waitBudget(this, 'lookup');
   try {
-    await loc.waitFor({ state: 'attached', timeout: 5000 });
+    await loc.waitFor({ state: 'attached', timeout });
   } catch (e) {
-    throw failure(this.page, `The field "${field}" was not found on the page after 5 seconds.`, {
+    throw failure(this.page, `The field "${field}" was not found on the page after ${seconds(timeout)}.`, {
       hint: `"${field}" is read as the text of a label, else as a name or an id, else as a CSS selector that starts with #, . or [.`,
     });
   }
@@ -450,7 +448,7 @@ function findMultiValueInputs(field) {
  * The field is named by the name of its inputs (`tags` for `tags[]`,
  * `tags[0]` or `tags[0][value]`), by the legend of its fieldset, or by its
  * label (the inputs from the one the label is for up to the next field).
- * A field that is not found within 5 seconds, or that has fewer inputs than
+ * A field that is not found within 5 seconds (the lookup length), or that has fewer inputs than
  * values, fails the step before anything is filled.
  *
  * Example #1: When I fill in the multi-value field "tags" with the following values:
@@ -477,15 +475,11 @@ function findMultiValueInputs(field) {
  */
 When(/^(I |we )*fill in the multi-value field "([^"]*)" with the following values:$/, async function (pronoun, field, table) {
   const values = table.raw().flat();
-  const deadline = Date.now() + 5000;
-  let paths = [];
-  for (;;) {
-    paths = await this.page.evaluate(findMultiValueInputs, field).catch(() => []);
-    if (paths.length || Date.now() >= deadline) break;
-    await this.page.waitForTimeout(100);
-  }
+  const timeout = waitBudget(this, 'lookup');
+  const find = () => this.page.evaluate(findMultiValueInputs, field).catch(() => []);
+  const paths = (await readUntil(this, find, (p) => p.length > 0, timeout)) || [];
   if (!paths.length) {
-    throw failure(this.page, `No multi-value field "${field}" was found after 5 seconds.`, {
+    throw failure(this.page, `No multi-value field "${field}" was found after ${seconds(timeout)}.`, {
       hint: `name the field by the name of its inputs ("${field}" for ${field}[] or ${field}[0]), by the legend of its fieldset, or by the exact text of its label.`,
     });
   }
@@ -495,7 +489,7 @@ When(/^(I |we )*fill in the multi-value field "([^"]*)" with the following value
     });
   }
   for (let i = 0; i < values.length; i++) {
-    await fillLocator(this.page, this.page.locator(paths[i]), values[i], `${field} (value ${i + 1})`);
+    await fillLocator(this.page, this.page.locator(paths[i]), values[i], `${field} (value ${i + 1})`, this);
   }
 });
 
@@ -718,7 +712,7 @@ When(/^(I |we )*clear the select "([^"]*)"$/, async function (pronoun, sel) {
  * switch) or hidden (a box drawn by its label) is clicked through its label.
  *
  * The checkbox is named by a CSS selector, the exact text of its label, its
- * name, its id or its value; one that is not found within 5 seconds fails
+ * name, its id or its value; one that is not found within 5 seconds (the lookup length) fails
  * the step plainly.
  *
  * Example #1: When I check the checkbox "#agree"
@@ -737,7 +731,7 @@ When(/^(I |we )*check the checkbox "([^"]*)"$/, async function (pronoun, sel) {
  * switch) or hidden (a box drawn by its label) is clicked through its label.
  *
  * The checkbox is named by a CSS selector, the exact text of its label, its
- * name, its id or its value; one that is not found within 5 seconds fails
+ * name, its id or its value; one that is not found within 5 seconds (the lookup length) fails
  * the step plainly.
  *
  * Example #1: When I uncheck the checkbox "#newsletter"
@@ -757,7 +751,7 @@ When(/^(I |we )*uncheck the checkbox "([^"]*)"$/, async function (pronoun, sel) 
  *
  * The radio button is named by a CSS selector, the exact text of its label,
  * its id or its value (not its name, which its whole group shares); one that
- * is not found within 5 seconds fails the step plainly.
+ * is not found within 5 seconds (the lookup length) fails the step plainly.
  *
  * Example #1: When I choose the radio button "#gender-male"
  * Example #2: When I choose the radio button "input[value=premium]"
@@ -777,7 +771,7 @@ When(/^(I |we )*choose the radio button "([^"]*)"$/, async function (pronoun, se
 /**
  * Fill an input or a textarea with a value. The field is named by a CSS
  * selector, the exact text of its label, its name or its id; one that is not
- * found within 5 seconds, or that is hidden, disabled or read-only, fails the
+ * found within 5 seconds (the lookup length), or that is hidden, disabled or read-only, fails the
  * step plainly.
  *
  * Example #1: When I fill in the field "#username" with "alice"
@@ -788,8 +782,8 @@ When(/^(I |we )*choose the radio button "([^"]*)"$/, async function (pronoun, se
  *
  */
 When(/^(I |we )*fill in the field "([^"]*)" with "([^"]*)"$/, async function (pronoun, sel, value) {
-  const loc = await locateControl(this.page, sel, 'field');
-  await fillLocator(this.page, loc, value, sel);
+  const loc = await locateControl(this.page, sel, 'field', this);
+  await fillLocator(this.page, loc, value, sel, this);
 });
 
 /**
@@ -820,7 +814,7 @@ Given('browser validation for the form {string} is disabled', async function (se
  * filled: the one inside the label, the one the label is for, or the ones
  * that follow the label before the next field. An input whose name or
  * aria-label contains that text is found too. When an input is not found
- * within 5 seconds the step fails and fills nothing.
+ * within 5 seconds (the lookup length) the step fails and fills nothing.
  *
  * Example #1: When I fill in the datetime field "Start" with date "2026-05-08" and time "10:00"
  * Example #2: When I fill in the datetime field "Departure" with date "2026-12-31" and time "23:59"
@@ -831,8 +825,8 @@ Given('browser validation for the form {string} is disabled', async function (se
  */
 When(/^(I |we )*fill in the datetime field "([^"]*)" with date "([^"]*)" and time "([^"]*)"$/, async function (pronoun, label, date, time) {
   // Both inputs are found before either is filled: a failure leaves the form as it was.
-  const dateInput = await datetimePart(this.page, label, 'date');
-  const timeInput = await datetimePart(this.page, label, 'time');
+  const dateInput = await datetimePart(this.page, label, 'date', null, this);
+  const timeInput = await datetimePart(this.page, label, 'time', null, this);
   await dateInput.fill(date);
   await timeInput.fill(time);
 });
@@ -848,7 +842,7 @@ When(/^(I |we )*fill in the datetime field "([^"]*)" with date "([^"]*)" and tim
  *
  */
 When(/^(I |we )*fill in the date part of the datetime field "([^"]*)" with "([^"]*)"$/, async function (pronoun, label, date) {
-  await (await datetimePart(this.page, label, 'date')).fill(date);
+  await (await datetimePart(this.page, label, 'date', null, this)).fill(date);
 });
 
 /**
@@ -862,7 +856,7 @@ When(/^(I |we )*fill in the date part of the datetime field "([^"]*)" with "([^"
  *
  */
 When(/^(I |we )*fill in the time part of the datetime field "([^"]*)" with "([^"]*)"$/, async function (pronoun, label, time) {
-  await (await datetimePart(this.page, label, 'time')).fill(time);
+  await (await datetimePart(this.page, label, 'time', null, this)).fill(time);
 });
 
 /**
@@ -880,8 +874,8 @@ When(/^(I |we )*fill in the time part of the datetime field "([^"]*)" with "([^"
  *
  */
 When(/^(I |we )*fill in the start datetime field "([^"]*)" with date "([^"]*)" and time "([^"]*)"$/, async function (pronoun, label, date, time) {
-  const dateInput = await datetimePart(this.page, label, 'date', 'start');
-  const timeInput = await datetimePart(this.page, label, 'time', 'start');
+  const dateInput = await datetimePart(this.page, label, 'date', 'start', this);
+  const timeInput = await datetimePart(this.page, label, 'time', 'start', this);
   await dateInput.fill(date);
   await timeInput.fill(time);
 });
@@ -901,8 +895,8 @@ When(/^(I |we )*fill in the start datetime field "([^"]*)" with date "([^"]*)" a
  *
  */
 When(/^(I |we )*fill in the end datetime field "([^"]*)" with date "([^"]*)" and time "([^"]*)"$/, async function (pronoun, label, date, time) {
-  const dateInput = await datetimePart(this.page, label, 'date', 'end');
-  const timeInput = await datetimePart(this.page, label, 'time', 'end');
+  const dateInput = await datetimePart(this.page, label, 'date', 'end', this);
+  const timeInput = await datetimePart(this.page, label, 'time', 'end', this);
   await dateInput.fill(date);
   await timeInput.fill(time);
 });
@@ -914,7 +908,7 @@ When(/^(I |we )*fill in the end datetime field "([^"]*)" with date "([^"]*)" and
 
 const { Then: ThenF } = require('@cucumber/cucumber');
 const assertF = require('assert');
-const { getLocatorText: getLocatorTextF, locateByLabelOrSelector: locateByLabelOrSelectorF, friendly: friendlyF } = require('./webship');
+const { getLocatorText: getLocatorTextF, locateByLabelOrSelector: locateByLabelOrSelectorF, friendly: friendlyF, waitBudget: waitBudgetF, seconds: secondsF } = require('./webship');
 
 /**
  * Assert that a form field contains or does not contain specific text.
@@ -929,10 +923,11 @@ const { getLocatorText: getLocatorTextF, locateByLabelOrSelector: locateByLabelO
  *
  */
 ThenF(/^(the )*"([^"]*)?" field should( not)* contain "([^"]*)?"$/, async function (theCase, field, notCase, expectedText) {
-  const loc = await locateByLabelOrSelectorF(this.page, field, 5000);
+  const timeout = waitBudgetF(this, 'lookup');
+  const loc = await locateByLabelOrSelectorF(this.page, field, timeout);
   if (!loc) {
     throw friendlyF({
-      message: `The field "${field}" was not found on the page after 5 seconds.`,
+      message: `The field "${field}" was not found on the page after ${secondsF(timeout)}.`,
       hint: `"${field}" is read as the exact text of a label, else as a CSS selector such as "#username" or "[name=username]".`,
     });
   }
@@ -948,7 +943,7 @@ ThenF(/^(the )*"([^"]*)?" field should( not)* contain "([^"]*)?"$/, async functi
  * Assert that a checkbox should or should not be checked.
  *
  * The checkbox is named by a CSS selector, the exact text of its label, its
- * name, its id or its value; one that is not found within 5 seconds fails
+ * name, its id or its value; one that is not found within 5 seconds (the lookup length) fails
  * the step plainly.
  *
  * Example #1: Then the "#privacy-policy" checkbox should be checked
@@ -967,7 +962,7 @@ ThenF(/^(the )*"([^"]*)?" checkbox should( not)* be checked$/, async function (t
  * Assert that a checkbox is or is not checked.
  *
  * The checkbox is named by a CSS selector, the exact text of its label, its
- * name, its id or its value; one that is not found within 5 seconds fails
+ * name, its id or its value; one that is not found within 5 seconds (the lookup length) fails
  * the step plainly.
  *
  * Alternate phrasing of "should be / should not be checked".
@@ -988,7 +983,7 @@ ThenF(/^(the )*"([^"]*)?" checkbox is( not)* checked$/, async function (theCase,
  * Assert that a named checkbox should or should not be checked.
  *
  * The checkbox is named by a CSS selector, the exact text of its label, its
- * name, its id or its value; one that is not found within 5 seconds fails
+ * name, its id or its value; one that is not found within 5 seconds (the lookup length) fails
  * the step plainly.
  *
  * Reverse phrasing — "checkbox <selector>" instead of "<selector> checkbox".
@@ -1009,7 +1004,7 @@ ThenF(/^(the )*checkbox "([^"]*)?" should( not)* be checked$/, async function (t
  * Assert that a named checkbox is or is not checked.
  *
  * The checkbox is named by a CSS selector, the exact text of its label, its
- * name, its id or its value; one that is not found within 5 seconds fails
+ * name, its id or its value; one that is not found within 5 seconds (the lookup length) fails
  * the step plainly.
  *
  * Reverse phrasing using "is / is not".
@@ -1031,7 +1026,7 @@ ThenF(/^(the )*checkbox "([^"]*)?" is( not)* checked$/, async function (theCase,
  *
  * The radio button is named by a CSS selector, the exact text of its label,
  * its id or its value (not its name, which its whole group shares); one that
- * is not found within 5 seconds fails the step plainly.
+ * is not found within 5 seconds (the lookup length) fails the step plainly.
  *
  * Example #1: Then the radio button "#gender-male" should be selected
  * Example #2: Then the radio button "#gender-female" should not be selected
@@ -1059,11 +1054,12 @@ ThenF(/^(the )*radio button "([^"]*)?" should( not)* be selected$/, async functi
  */
 ThenF(/^(the )*radio button with value "([^"]*)?" should( not)* be selected$/, async function (theCase, radioValue, notCase) {
   const loc = this.page.locator(`input[type="radio"][value="${String(radioValue).replace(/["\\]/g, '\\$&')}"]`).first();
+  const timeout = waitBudget(this, 'lookup');
   try {
-    await loc.waitFor({ state: 'attached', timeout: 5000 });
+    await loc.waitFor({ state: 'attached', timeout });
   } catch (e) {
     if (!isTimeout(e)) throw e;
-    throw failure(this.page, `No radio button with the value "${radioValue}" was found after 5 seconds.`, {
+    throw failure(this.page, `No radio button with the value "${radioValue}" was found after ${seconds(timeout)}.`, {
       hint: 'the step reads the value attribute of the radio buttons, not their label; to name one by its label, use: the radio button "<label>" should be selected',
     });
   }
@@ -1082,7 +1078,7 @@ ThenF(/^(the )*radio button with value "([^"]*)?" should( not)* be selected$/, a
  *
  * The radio button is named by a CSS selector, the exact text of its label,
  * its id or its value (not its name, which its whole group shares); one that
- * is not found within 5 seconds fails the step plainly.
+ * is not found within 5 seconds (the lookup length) fails the step plainly.
  *
  * Alternate phrasing using "is / is not selected".
  *

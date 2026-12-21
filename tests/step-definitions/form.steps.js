@@ -5,7 +5,7 @@
 // check / uncheck, radio buttons.
 
 const { When } = require('@cucumber/cucumber');
-const { buildSelector, fillField, fillLocator, friendly, failure, humanize, isTimeout, oneVisible, setChecked } = require('./webship');
+const { buildSelector, fillField, fillLocator, friendly, failure, humanize, isTimeout, oneVisible, setChecked, waitBudget, seconds } = require('./webship');
 
 // ---------------------------------------------------------------------------
 // Fill — by label, attribute, table, reverse syntax
@@ -41,7 +41,7 @@ When(/^(I |we )*fill in "([^"]*)?" with "([^"]*)?"$/, async function (pronounCas
  *
  */
 When(/^(I |we )*fill in "([^"]*)?" with "([^"]*)?" by( its)*(?: "([^"]*)?")* (attribute|attr)$/, async function (pronounCase, attrValue, txtValue, itsCase, attr, attrWord) {
-  await fillLocator(this.page, this.page.locator(buildSelector(attrValue, attr)).first(), txtValue, attrValue);
+  await fillLocator(this.page, this.page.locator(buildSelector(attrValue, attr)).first(), txtValue, attrValue, this);
 });
 
 /**
@@ -69,7 +69,7 @@ When(/^(I |we )*fill in "([^"]*)?" with:$/, async function (pronounCase, field) 
  *
  */
 When(/^(I |we )*fill in "([^"]*)?" with: by( its)*(?: "([^"]*)?")* (attribute|attr)$/, async function (pronounCase, attrValue, itsCase, attr, attrWord) {
-  await fillLocator(this.page, this.page.locator(buildSelector(attrValue, attr)).first(), '', attrValue);
+  await fillLocator(this.page, this.page.locator(buildSelector(attrValue, attr)).first(), '', attrValue, this);
 });
 
 /**
@@ -99,7 +99,7 @@ When(/^(I |we )*fill in "([^"]*)?" for "([^"]*)?"$/, async function (pronounCase
  *
  */
 When(/^(I |we )*fill in "([^"]*)?" for "([^"]*)?" by( its)*(?: "([^"]*)?")* (attribute|attr)$/, async function (pronounCase, txtValue, attrValue, itsCase, attr, attrWord) {
-  await fillLocator(this.page, this.page.locator(buildSelector(attrValue, attr)).first(), txtValue, attrValue);
+  await fillLocator(this.page, this.page.locator(buildSelector(attrValue, attr)).first(), txtValue, attrValue, this);
 });
 
 /**
@@ -159,7 +159,7 @@ When(/^(I |we )*fill in( the)* following:$/, async function (pronounCase, theCas
  */
 When(/^(I |we )*fill in( the)* following: by( its)*(?: "([^"]*)?")* (attribute|attr)$/, async function (pronounCase, theCase, itsCase, attr, attrWord, table) {
   for (const [attrValue, value] of table.raw()) {
-    await fillLocator(this.page, this.page.locator(buildSelector(attrValue, attr)).first(), value, attrValue);
+    await fillLocator(this.page, this.page.locator(buildSelector(attrValue, attr)).first(), value, attrValue, this);
   }
 });
 
@@ -198,7 +198,7 @@ async function selectList(page, name) {
  * The select list is named by the exact text of its label (one word or
  * several), by its name, by its id, or by a CSS selector that starts with
  * `#`, `.` or `[`. The option is named by its text, else by its value. A
- * select list that is not on the page after 5 seconds, or that has no such
+ * select list that is not on the page after 5 seconds (the lookup length), or that has no such
  * option, fails the step at once with the options it has.
  *
  * Example #1: When I select "Mercedes" from "Cars"
@@ -210,13 +210,14 @@ async function selectList(page, name) {
  */
 When(/^(I |we )*select "([^"]*)?" from "([^"]*)?"$/, async function (pronounCase, option, selectName) {
   const loc = await selectList(this.page, selectName);
+  const timeout = waitBudget(this, 'lookup');
   try {
-    await loc.waitFor({ state: 'attached', timeout: 5000 });
+    await loc.waitFor({ state: 'attached', timeout });
   } catch (e) {
     if (!isTimeout(e)) throw e;
     throw failure(this.page, /^[#.[]/.test(selectName)
-      ? `No select list matches "${selectName}" after 5 seconds.`
-      : `No select list with the label, the name or the id "${selectName}" was found after 5 seconds.`, {
+      ? `No select list matches "${selectName}" after ${seconds(timeout)}.`
+      : `No select list with the label, the name or the id "${selectName}" was found after ${seconds(timeout)}.`, {
       hint: 'name the select list by the exact text of its label, by its name or its id, or by a CSS selector that starts with #, . or [.',
     });
   }
@@ -312,13 +313,13 @@ When(/^(I |we )*additionally select "([^"]*)" from "([^"]*)"$/, async function (
 When(/^(I |we )*check "([^"]*)?"$/, async function (pronounCase, item) {
   try {
     if (item.startsWith('#') || item.startsWith('.')) {
-      await setChecked(this.page.locator(item), true);
+      await setChecked(this.page.locator(item), true, { world: this });
     } else {
       const byLabel = this.page.getByLabel(item, { exact: true });
       if (await byLabel.count() > 0) {
-        await setChecked(await oneVisible(byLabel), true);
+        await setChecked(await oneVisible(byLabel), true, { world: this });
       } else {
-        await setChecked(this.page.locator(`input[type="checkbox"][id="${item}"], input[type="checkbox"][name="${item}"], input[type="checkbox"][value="${item}"]`).first(), true);
+        await setChecked(this.page.locator(`input[type="checkbox"][id="${item}"], input[type="checkbox"][name="${item}"], input[type="checkbox"][value="${item}"]`).first(), true, { world: this });
       }
     }
   } catch (e) {
@@ -346,13 +347,13 @@ When(/^(I |we )*check "([^"]*)?"$/, async function (pronounCase, item) {
 When(/^(I |we )*uncheck "([^"]*)?"$/, async function (pronounCase, item) {
   try {
     if (item.startsWith('#') || item.startsWith('.')) {
-      await setChecked(this.page.locator(item), false);
+      await setChecked(this.page.locator(item), false, { world: this });
     } else {
       const byLabel = this.page.getByLabel(item, { exact: true });
       if (await byLabel.count() > 0) {
-        await setChecked(await oneVisible(byLabel), false);
+        await setChecked(await oneVisible(byLabel), false, { world: this });
       } else {
-        await setChecked(this.page.locator(`input[type="checkbox"][id="${item}"], input[type="checkbox"][name="${item}"], input[type="checkbox"][value="${item}"]`).first(), false);
+        await setChecked(this.page.locator(`input[type="checkbox"][id="${item}"], input[type="checkbox"][name="${item}"], input[type="checkbox"][value="${item}"]`).first(), false, { world: this });
       }
     }
   } catch (e) {

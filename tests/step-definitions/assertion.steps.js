@@ -10,7 +10,7 @@
 // Modal assertions live in modal.steps.js.
 
 const { Then } = require('@cucumber/cucumber');
-const { buildSelector, getLocatorText, locateByLabelOrSelector, failure, excerpt, isTimeout, pageTextLocator } = require('./webship');
+const { buildSelector, getLocatorText, locateByLabelOrSelector, failure, excerpt, isTimeout, pageTextLocator, waitBudget, seconds, readUntil } = require('./webship');
 const { getLastResponse } = require('./response.steps');
 
 // ---------------------------------------------------------------------------
@@ -51,8 +51,8 @@ async function whereTextIs(page, text) {
  * case ignored, runs of white space collapsed, the text of hidden elements
  * included, the text of `<script>` and `<style>` left out. On a page that
  * reads "Next page", `I should see "next page"` passes and `I should not see
- * "next page"` fails. "should see" waits up to 5 seconds for the text to
- * come, "should not see" up to 5 seconds for it to go.
+ * "next page"` fails. "should see" waits up to 5 seconds (the lookup length) for the text to
+ * come, "should not see" up to 5 seconds (the lookup length) for it to go.
  *
  * For the text a visitor can see, with its letter case, use `I wait for the
  * text "..." to appear` or `... to disappear`; for an element,
@@ -70,22 +70,23 @@ async function whereTextIs(page, text) {
 Then(/^(I |we )*should( not)* see "([^"]*)?"$/, async function (pronounCase, notCase, expectedText) {
   const text = expectedText === undefined || expectedText === null ? '' : expectedText;
   const onPage = pageTextLocator(this.page, text);
+  const timeout = waitBudget(this, 'lookup');
   if (notCase) {
     try {
-      await onPage.waitFor({ state: 'detached', timeout: 5000 });
+      await onPage.waitFor({ state: 'detached', timeout });
     } catch (e) {
       if (!isTimeout(e)) throw e;
       throw failure(this.page, `The text "${text}" is on the page, but it should not be.`, {
         found: await whereTextIs(this.page, text),
-        hint: `the step ignores letter case and reads all the text of the page, the text of hidden elements included (not the text of <script> or <style>); it waited 5 seconds for the text to go. To check only the text a visitor can see, with its letter case, use: I wait for the text "${text}" to disappear`,
+        hint: `the step ignores letter case and reads all the text of the page, the text of hidden elements included (not the text of <script> or <style>); it waited ${seconds(timeout)} for the text to go. To check only the text a visitor can see, with its letter case, use: I wait for the text "${text}" to disappear`,
       });
     }
   } else {
     try {
-      await onPage.waitFor({ state: 'attached', timeout: 5000 });
+      await onPage.waitFor({ state: 'attached', timeout });
     } catch (e) {
       if (!isTimeout(e)) throw e;
-      throw failure(this.page, `The text "${text}" was not found on the page after 5 seconds.`, {
+      throw failure(this.page, `The text "${text}" was not found on the page after ${seconds(timeout)}.`, {
         hint: `check the spelling; letter case is ignored and the text of hidden elements counts. The value of a field, an image and the content of an iframe are not page text. For a text that arrives late, use: eventually I should see "${text}" within 30 seconds`,
       });
     }
@@ -310,9 +311,10 @@ Then(/^(I |we )*should( not)* see (a|an) "([^"]*)?" element by( its)*(?: "([^"]*
  *
  */
 Then(/^(I |we )*should( not)* see "([^"]*)?" in( the)* "([^"]*)?" element$/, async function (pronounCase, notCase, expectedText, theCase, element) {
-  const loc = await locateByLabelOrSelector(this.page, element, 5000);
+  const timeout = waitBudget(this, 'lookup');
+  const loc = await locateByLabelOrSelector(this.page, element, timeout);
   if (!loc) {
-    throw failure(this.page, `The element "${element}" was not found on the page after 5 seconds.`, {
+    throw failure(this.page, `The element "${element}" was not found on the page after ${seconds(timeout)}.`, {
       hint: `"${element}" is read as the exact text of a label, else as a CSS selector. To find an element by its id, class, name or another attribute, add "by attr" to the step.`,
     });
   }
@@ -342,11 +344,12 @@ Then(/^(I |we )*should( not)* see "([^"]*)?" in( the)* "([^"]*)?" element$/, asy
  */
 Then(/^(I |we )*should( not)* see "([^"]*)?" in( the)* "([^"]*)?" element by( its)*(?: "([^"]*)?")* (attribute|attr)$/, async function (pronounCase, notCase, expectedText, theCase, attrValue, itsCase, attr, attrWord) {
   const loc = this.page.locator(buildSelector(attrValue, attr)).first();
+  const timeout = waitBudget(this, 'step');
   try {
-    await loc.waitFor({ timeout: 10000 });
+    await loc.waitFor({ timeout });
   } catch (e) {
     if (!isTimeout(e)) throw e;
-    throw failure(this.page, `No visible element with "${attrValue}" was found after 10 seconds, so "${expectedText}" could not be looked for in it.`, {
+    throw failure(this.page, `No visible element with "${attrValue}" was found after ${seconds(timeout)}, so "${expectedText}" could not be looked for in it.`, {
       hint: attr
         ? `the step looked for an element whose "${attr}" attribute is "${attrValue}".`
         : `without a named attribute the step tries "${attrValue}" as an id, a class, a name, a test id, an aria-label, a value, a placeholder and a title.`,
@@ -386,11 +389,12 @@ Then(/^(I |we )*should( not)* see text matching "([^"]*)?" in( the)* "([^"]*)?" 
     });
   }
   const loc = this.page.locator(element).first();
+  const timeout = waitBudget(this, 'lookup');
   try {
-    await loc.waitFor({ timeout: 5000 });
+    await loc.waitFor({ timeout });
   } catch (e) {
     if (!isTimeout(e)) throw e;
-    throw failure(this.page, `No visible element matches "${element}" after 5 seconds, so its text could not be read.`, {
+    throw failure(this.page, `No visible element matches "${element}" after ${seconds(timeout)}, so its text could not be read.`, {
       hint: `"${element}" is a CSS selector here.`,
     });
   }
@@ -425,11 +429,12 @@ Then(/^(the )*"([^"]*)?" element should( not)* contain "([^"]*)?"$/, async funct
   const expectedValue = cssClean.substring(colonIdx + 1).trim();
 
   const loc = this.page.locator(buildSelector(selectorRaw)).first();
+  const timeout = waitBudget(this, 'step');
   try {
-    await loc.waitFor({ timeout: 10000 });
+    await loc.waitFor({ timeout });
   } catch (e) {
     if (!isTimeout(e)) throw e;
-    throw failure(this.page, `No visible element with "${selectorRaw}" was found after 10 seconds, so its CSS could not be read.`, {
+    throw failure(this.page, `No visible element with "${selectorRaw}" was found after ${seconds(timeout)}, so its CSS could not be read.`, {
       hint: `the step tries "${selectorRaw}" as an id, a class, a name, a test id, an aria-label, a value, a placeholder and a title.`,
     });
   }
@@ -516,11 +521,12 @@ Then(/^(I |we )*should see (\d+) "([^"]*)" elements?$/, async function (pronounC
  */
 Then(/^(the )*"([^"]*)?" link should contain "([^"]*)?"$/, async function (theCase, element, url) {
   const loc = this.page.getByText(element, { exact: true }).first();
+  const timeout = waitBudget(this, 'lookup');
   try {
-    await loc.waitFor({ timeout: 5000 });
+    await loc.waitFor({ timeout });
   } catch (e) {
     if (!isTimeout(e)) throw e;
-    throw failure(this.page, `No visible link with the text "${element}" was found after 5 seconds.`, {
+    throw failure(this.page, `No visible link with the text "${element}" was found after ${seconds(timeout)}.`, {
       hint: `the step finds the link by its exact text. To find it by its id, class, title or another attribute, add "by attr" to the step.`,
     });
   }
@@ -545,11 +551,12 @@ Then(/^(the )*"([^"]*)?" link should contain "([^"]*)?"$/, async function (theCa
  */
 Then(/^(the )*"([^"]*)?" link should contain "([^"]*)?" by( its)*(?: "([^"]*)?")* (attribute|attr)$/, async function (theCase, attrValue, url, itsCase, attr, attrWord) {
   const loc = this.page.locator(buildSelector(attrValue, attr)).first();
+  const timeout = waitBudget(this, 'lookup');
   try {
-    await loc.waitFor({ timeout: 5000 });
+    await loc.waitFor({ timeout });
   } catch (e) {
     if (!isTimeout(e)) throw e;
-    throw failure(this.page, `No visible link with "${attrValue}" was found after 5 seconds.`, {
+    throw failure(this.page, `No visible link with "${attrValue}" was found after ${seconds(timeout)}.`, {
       hint: attr
         ? `the step looked for an element whose "${attr}" attribute is "${attrValue}".`
         : `without a named attribute the step tries "${attrValue}" as an id, a class, a name, a test id, an aria-label, a value, a placeholder and a title.`,
@@ -665,26 +672,22 @@ function readImages(scope) {
 async function checkNoBrokenImages(world, scope) {
   const page = world.page;
   const where = scope ? ` in "${scope}"` : '';
-  const deadline = Date.now() + 5000;
-  let seen;
-  for (;;) {
-    try { seen = await page.evaluate(readImages, scope || null); }
-    catch (e) {
-      throw failure(page, `Could not read the images${where}.`, {
-        found: excerpt(e && e.message, 160),
-        hint: scope ? `check that "${scope}" is a valid CSS selector.` : 'the page may still be navigating; open it first.',
-      });
-    }
-    if (scope && seen.matched === 0) {
-      if (Date.now() >= deadline) {
-        throw failure(page, `No element matches "${scope}", so its images cannot be checked.`, { hint: `check the selector "${scope}" on this page.` });
-      }
-    } else if (seen.images.every((img) => img.complete) || Date.now() >= deadline) break;
-    await page.waitForTimeout(100);
+  const timeout = waitBudget(world, 'lookup');
+  // A read that throws is kept as the error, so the step reports it at once.
+  const read = () => page.evaluate(readImages, scope || null).catch((error) => ({ error }));
+  const seen = await readUntil(world, read, (s) => !!s.error || (!(scope && s.matched === 0) && s.images.every((img) => img.complete)), timeout);
+  if (seen.error) {
+    throw failure(page, `Could not read the images${where}.`, {
+      found: excerpt(seen.error && seen.error.message, 160),
+      hint: scope ? `check that "${scope}" is a valid CSS selector.` : 'the page may still be navigating; open it first.',
+    });
+  }
+  if (scope && seen.matched === 0) {
+    throw failure(page, `No element matches "${scope}", so its images cannot be checked.`, { hint: `check the selector "${scope}" on this page.` });
   }
   const broken = seen.images.filter((img) => img.broken || !img.complete);
   if (broken.length === 0) return;
-  const list = broken.slice(0, 10).map((img) => `${img.src}${img.alt ? ` ("${excerpt(img.alt, 60)}")` : ''}${img.complete ? '' : ' (still loading after 5 seconds)'}`)
+  const list = broken.slice(0, 10).map((img) => `${img.src}${img.alt ? ` ("${excerpt(img.alt, 60)}")` : ''}${img.complete ? '' : ` (still loading after ${seconds(timeout)})`}`)
     .join(', ') + (broken.length > 10 ? `, and ${broken.length - 10} more` : '');
   throw failure(page, `Expected no broken images${where}, found ${broken.length} of ${seen.images.length}.`, {
     found: list,
@@ -697,9 +700,9 @@ async function checkNoBrokenImages(world, scope) {
  * address loaded a picture. A broken image is one the browser could not load
  * or decode; it ends with a natural width of 0.
  *
- * Web-first: it waits up to 5 seconds for the images to finish loading, so
+ * Web-first: it waits up to 5 seconds (the lookup length) for the images to finish loading, so
  * an image added or still on its way when the step starts is checked once it
- * has loaded. An image still loading after 5 seconds counts as broken. An
+ * has loaded. An image still loading after 5 seconds (the lookup length) counts as broken. An
  * `<img>` without an address, and a lazy image (`loading="lazy"`) out of the
  * viewport that the browser has not loaded yet, are left out: scroll to a
  * lazy image first to check it. CSS background images are not read.
@@ -721,7 +724,7 @@ Then(/^there should be no broken images$/, async function () {
 /**
  * Assert that no image inside the elements a CSS selector matches (or the
  * matched image itself) is broken. The same check as "there should be no
- * broken images", for a part of the page; it waits up to 5 seconds for the
+ * broken images", for a part of the page; it waits up to 5 seconds (the lookup length) for the
  * selector to match.
  *
  * Example #1: Then there should be no broken images in "#gallery"

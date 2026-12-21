@@ -119,7 +119,7 @@ helpers (`smartSettle`, `waitForPageLoad`, `buildSelector`, `gotoUrl`,
 `findVisibleModal` / `isAnyModalVisible`, the date helpers
 `resolveRelativeDate` / `parseRelativeOffset` / `formatRelativeDate`, and
 the error builders `friendly` / `humanize`) and the helpers for step
-packs (`waitBudget`, `eventually`, `waitOut`, `OWN_LENGTH`,
+packs (`waitBudget`, `eventually`, `readUntil`, `waitOut`, `OWN_LENGTH`,
 `withinTimeLimit`, `clickLocator`, `ifShown`, `typeLocator`, `chooseOption`, `resolveUser`, `readRows`; see `docs/17-helpers-for-step-packs.md`, unit tests
 in `npm run test:helpers`, example project in `tests/helpers-example/`).
 It also owns two

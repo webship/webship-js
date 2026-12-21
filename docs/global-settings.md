@@ -80,7 +80,7 @@ default below.
 > the BBR auto-settle hook handles real timing. Only raise them when
 > demoing a recording in headed mode.
 
-### `timeouts` — the wait lengths of step packs
+### `timeouts` — the wait lengths of the steps
 
 ```js
 timeouts: {
@@ -90,9 +90,15 @@ timeouts: {
 }
 ```
 
-The lengths a step pack's own steps read with `waitBudget(this, kind)`
-(see [Helpers for step packs](17-helpers-for-step-packs.md)), so no pack
-step carries a literal timeout. Every key is optional, and so is the block.
+The lengths the built-in steps wait for, and the ones a step pack's own
+steps read with `waitBudget(this, kind)` (see
+[Helpers for step packs](17-helpers-for-step-packs.md)), so no step carries
+a literal timeout. A built-in step that looks for an element, a text or a
+field reads `lookup` (`I should see`, `I check`, `I select`, the web-first
+matchers without `within N seconds`); a wait step reads `step` (`I wait for
+"…" to appear`, `I wait until the URL contains`, `I wait until the page is
+loaded`). A step that names its own length (`within N seconds`, `I wait 2
+minutes`) keeps it. Every key is optional, and so is the block.
 
 | Key | Env var | Default | Purpose |
 | --- | --- | --- | --- |

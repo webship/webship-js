@@ -1,6 +1,6 @@
 'use strict';
 
-const { friendly, failure, smartSettle, onNewPage } = require('./webship');
+const { friendly, failure, smartSettle, onNewPage, waitBudget, readUntil } = require('./webship');
 
 // Network interception and mocking via Playwright's `page.route()` API.
 //
@@ -294,7 +294,7 @@ Then(/^no request to "([^"]*)" should have been made$/, function (urlPattern) {
  * one is named: exactly N, no more and no fewer. The check for a double
  * submit: a Save button pressed twice must send one request.
  *
- * Web-first: it waits (up to 5 seconds) for the page's requests to go out
+ * Web-first: it waits (up to 5 seconds, the lookup length) for the page's requests to go out
  * and for N to be reached, then for the page to settle, so a late second
  * request is counted, then compares. Recording must have started before the
  * action under test (`Given I start recording network requests`); the count
@@ -322,8 +322,7 @@ Then(/^exactly (\d+) (?:(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) )?requests? to 
   catch (e) { throw friendly({ action: `match URL pattern "${urlPattern}"`, cause: e, hint: 'URL pattern must be a valid regex or glob; check for unmatched brackets.' }); }
   const matching = () => this._requestLog.filter((r) => (!method || r.method === method) && re.test(r.url));
   await smartSettle(this.page, 1500);
-  const deadline = Date.now() + 5000;
-  while (matching().length < wanted && Date.now() < deadline) await this.page.waitForTimeout(100);
+  await readUntil(this, () => matching().length, (n) => n >= wanted, waitBudget(this, 'lookup'));
   await smartSettle(this.page, 1500);
   const found = matching();
   if (found.length === wanted) return;
