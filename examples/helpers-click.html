@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Helpers: clicks</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    #welcome { position: fixed; inset: 0; background: rgba(255, 255, 255, 0.92); padding: 40px; }
+    #welcome[hidden] { display: none; }
+    table { border-collapse: collapse; margin-top: 16px; }
+    td, th { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
+    tr .on-hover { visibility: hidden; }
+    tr:hover .on-hover { visibility: visible; }
+    .gone { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Helpers: clicks</h1>
+  <p>A welcome notice covers the page six tenths of a second after it loads, unless the address carries <code>?welcome=off</code>.</p>
+
+  <div role="toolbar" aria-label="Draft">
+    <button type="button" id="save">Save</button>
+    <button type="button" id="publish" disabled>Publish</button>
+    <button type="button" id="archive" class="gone">Archive</button>
+  </div>
+  <p id="draft-status" role="status">Draft not saved</p>
+
+  <table aria-label="Items">
+    <thead>
+      <tr><th>Name</th><th>Actions</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Alpha</td><td><button type="button">Edit</button> <button type="button" class="on-hover">Delete</button></td></tr>
+      <tr><td>Beta</td><td><button type="button">Edit</button> <button type="button" class="on-hover">Delete</button></td></tr>
+    </tbody>
+  </table>
+
+  <div id="welcome" role="dialog" aria-label="Welcome" hidden>
+    <h2>Welcome</h2>
+    <p>Take the tour, or close this notice.</p>
+    <button type="button" id="close-welcome">Close</button>
+  </div>
+
+  <script>
+    if (!/[?&]welcome=off\b/.test(location.search)) {
+      setTimeout(function () { document.getElementById('welcome').hidden = false; }, 600);
+    }
+    document.getElementById('close-welcome').addEventListener('click', function () {
+      document.getElementById('welcome').hidden = true;
+    });
+    document.getElementById('save').addEventListener('click', function () {
+      document.getElementById('draft-status').textContent = 'Draft saved';
+    });
+    document.querySelectorAll('.on-hover').forEach(function (button) {
+      button.addEventListener('click', function () { button.closest('tr').remove(); });
+    });
+  </script>
+</body>
+</html>

@@ -156,7 +156,9 @@ Everything shared lives here; every `*.steps.js` does
   what a pack's own steps wait, click, type and read with — `waitBudget`
   (the configured wait lengths of `worldParameters.timeouts`), `eventually`
   (a value read in Node, waited for), `waitOut` (the one sanctioned wait,
-  for a delay the app requires), `OWN_LENGTH` and `withinTimeLimit`. Each one is
+  for a delay the app requires), `OWN_LENGTH` and `withinTimeLimit`,
+  `clickLocator` (a friendly click that says why not) and `ifShown` (act on
+  an element that shows only sometimes). Each one is
   web-first, takes its lengths from the configuration and fails through
   `failure()` / `friendly()`. `npm run test:helpers` holds their unit
   tests, and `tests/helpers-example/` is a project that runs a step of each
@@ -190,7 +192,8 @@ renders `Could not <action> "<target>". / Why: <humanize(cause)> /
 Hint: …` and sets `err.stack` to that body so cucumber prints no JS stack.
 `humanize()` maps ~20 Playwright/Node/HTTP patterns to plain English.
 `action.steps.js`'s `actOrExplain(label, target, fn)` is the reference
-wrapper — copy that shape for new interaction steps. Never let a raw
+wrapper — copy that shape for new interaction steps. A step pack's own
+click goes through the exported `clickLocator()`. Never let a raw
 Playwright error reach the tester.
 
 ### 2.5 Named selector registry

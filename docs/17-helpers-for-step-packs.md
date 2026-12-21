@@ -31,6 +31,8 @@ against the example pages of this repo (`npm run test:helpers-example`, with
 | [`eventually(world, read, test, options)`](#eventually) | Wait until a value read in Node passes a check. |
 | [`waitOut(world, ms, what)`](#waitout) | Wait out a delay the app itself requires. |
 | [`OWN_LENGTH`, `withinTimeLimit(ms, what, work)`](#own_length-and-withintimelimit) | A step whose length the scenario gives. |
+| [`clickLocator(page, loc, name, options)`](#clicklocator) | Click a located element, with a failure that says why not. |
+| [`ifShown(loc, lengthOrWorld, action)`](#ifshown) | Act on an element only if it shows. |
 
 ## waitBudget
 
@@ -149,3 +151,66 @@ A step whose length the scenario gives ("within 90 seconds") takes
 `withinTimeLimit(ms, what, work)`: the work is ended with a plain failure 15 s
 past its length, so a page that stopped answering cannot hang the run. Both
 are exported by `webship.js` (and still by `wait.steps.js`).
+
+## clickLocator
+
+```js
+clickLocator(page, loc, name, { world, timeout, button, modifiers, hint })
+```
+
+Click an element a step located, the way a person does:
+
+- the one visible match when the locator names hidden copies too
+  (`oneVisible`);
+- a Playwright click: visible, stable, enabled and not covered, waited for
+  the lookup length (`waitBudget(world, 'lookup')`, or `timeout`);
+- `button: 'right'` for a context menu, `modifiers` for Shift or
+  ControlOrMeta.
+
+No in-page `el.click()` and no synthetic mouse event: when the click cannot
+happen, the step says why.
+
+| Cause | Failure |
+| --- | --- |
+| Nothing matches | `Could not click "Print": nothing on the page matches it.` |
+| Several visible matches | `Could not click "Edit": 2 visible elements match it: button "Edit", button "Edit".` |
+| Hidden | `Could not click "Archive": it is on the page but hidden.` |
+| Disabled | `Could not click "Publish": it is disabled.` |
+| Covered | `Could not click "Save": another element is on top of it: div#welcome[role=dialog] "Welcome".` |
+
+Each comes with the page and a hint of its own; `options.hint` replaces it
+with the step's next step in Gherkin.
+
+A control that shows on hover is reached as a person reaches it: hover its
+row, then click it.
+
+```js
+When(/^(?:I |we )*delete the item "([^"]*)"$/, async function (name) {
+  const row = this.page.getByRole('row').filter({ has: this.page.getByRole('cell', { name, exact: true }) });
+  await row.hover();
+  await clickLocator(this.page, row.getByRole('button', { name: 'Delete' }), `Delete of ${name}`, { world: this });
+});
+```
+
+## ifShown
+
+```js
+ifShown(loc, lengthOrWorld, action) // → true when it showed
+```
+
+Act on an element that shows only sometimes: a welcome notice, a tour, a
+cookie banner. It waits for a visible match for a bounded length (a number in
+ms, or the World for its lookup length), runs `action(match)` and returns
+`true`; it returns `false` when nothing showed in time. Any other error (the
+page closed) fails plainly.
+
+```js
+When(/^(?:I |we )*close the welcome notice if it shows$/, async function () {
+  const notice = this.page.getByRole('dialog', { name: 'Welcome' });
+  await ifShown(notice, this, (shown) => clickLocator(this.page, shown.getByRole('button', { name: 'Close' }), 'Close', { world: this }));
+});
+```
+
+It replaces `if (await notice.count())` (a notice that shows a moment later
+is missed), `isVisible({ timeout })` (Playwright ignores that timeout and
+returns at once) and a swallowed `.catch(() => {})`.

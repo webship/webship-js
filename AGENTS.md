@@ -47,7 +47,8 @@ Drupal, or PHP in code, file names, comments, or step phrasings.
   `webship.js`.
 * Never let a raw Playwright error reach the tester. Wrap risky locator
   work and re-throw through `friendly()` / `humanize()` — see
-  `actOrExplain()` in `action.steps.js` for the reference shape.
+  `actOrExplain()` in `action.steps.js` for the reference shape, and the
+  exported `clickLocator()` for a step pack's own click.
 * Place new steps in the file whose topic matches. Don't create a new
   file unless the topic is genuinely orthogonal to every existing one.
 
@@ -119,7 +120,7 @@ helpers (`smartSettle`, `waitForPageLoad`, `buildSelector`, `gotoUrl`,
 `resolveRelativeDate` / `parseRelativeOffset` / `formatRelativeDate`, and
 the error builders `friendly` / `humanize`) and the helpers for step
 packs (`waitBudget`, `eventually`, `waitOut`, `OWN_LENGTH`,
-`withinTimeLimit`; see `docs/17-helpers-for-step-packs.md`, unit tests
+`withinTimeLimit`, `clickLocator`, `ifShown`; see `docs/17-helpers-for-step-packs.md`, unit tests
 in `npm run test:helpers`, example project in `tests/helpers-example/`).
 It also owns two
 process-level side effects: the stdout hook-line filter and the auto HTML

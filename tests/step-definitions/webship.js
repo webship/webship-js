@@ -1316,12 +1316,159 @@ async function waitOut(world, ms, what) {
   await withinTimeLimit(length, `The wait for ${what}`, () => new Promise((resolve) => setTimeout(resolve, length)));
 }
 
+/**
+ * How a failure names the elements of a locator: tag, id or first class,
+ * role, and the start of their text or aria-label ('div#welcome[role=dialog]
+ * "Welcome"'). Read in the page in one call; written out in the evaluate so
+ * that a page whose content security policy forbids eval still runs it.
+ *
+ * @param {import('playwright').Locator} loc
+ * @param {number} [max=5] - How many to name.
+ * @returns {Promise<string[]>}
+ */
+function describeElements(loc, max) {
+  return loc.evaluateAll((nodes, limit) => nodes.slice(0, limit).map((node) => {
+    const tag = node.tagName.toLowerCase();
+    const id = node.id ? `#${node.id}` : '';
+    const cls = !id && typeof node.className === 'string' && node.className.trim() ? `.${node.className.trim().split(/\s+/)[0]}` : '';
+    const role = node.getAttribute('role');
+    const name = node.getAttribute('aria-label') || (node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim();
+    const text = name ? ` "${name.length > 40 ? `${name.slice(0, 40)}…` : name}"` : '';
+    return `${tag}${id}${cls}${role ? `[role=${role}]` : ''}${text}`;
+  }), typeof max === 'number' && max > 0 ? max : 5);
+}
+
+// How long a failure looks at the element it describes: it is on the page
+// already, so this only guards against one that went while it was looked at.
+const DIAGNOSE_MS = 1000;
+
+/**
+ * Why an element cannot be clicked or typed into, the way a person would say
+ * it: nothing matches it, several visible elements match it (listed), it is
+ * hidden, it is disabled, or another element is on top of it (named). null
+ * when nothing stands in the way, or the page changed while it was looked at.
+ *
+ * @param {import('playwright').Locator} loc
+ * @returns {Promise<{why: string, hint: string}|null>}
+ */
+async function whyNotActionable(loc) {
+  try {
+    const count = await loc.count();
+    if (count === 0) {
+      return { why: 'nothing on the page matches it', hint: 'check the name, letter case included; an element that shows after an action is there once that action is done.' };
+    }
+    const visible = loc.filter({ visible: true });
+    const shownCount = await visible.count();
+    if (shownCount > 1) {
+      const names = await describeElements(visible);
+      return { why: `${shownCount} visible elements match it: ${names.join(', ')}`, hint: 'scope the locator to the region a person looks at (a row, a dialog, a toolbar) so that one is left.' };
+    }
+    if (shownCount === 0) {
+      return { why: count > 1 ? `the ${count} elements that match it are hidden` : 'it is on the page but hidden', hint: 'a control that shows on hover is reached by hovering its row first; one that shows after an action, once that action is done.' };
+    }
+    if (await visible.isDisabled({ timeout: DIAGNOSE_MS })) {
+      return { why: 'it is disabled', hint: 'it is enabled by what the page asks first: a required field, a choice, a saved change.' };
+    }
+    // What is on top of its middle, named the way describeElements names it.
+    const cover = await visible.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      if (!box.width || !box.height) return null;
+      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      if (!top || top === el || el.contains(top)) return null;
+      let node = top;
+      // The largest part of the page that holds it and not the target: the
+      // notice, not its Close button.
+      while (node.parentElement && node.parentElement !== document.body && !node.parentElement.contains(el)) node = node.parentElement;
+      const tag = node.tagName.toLowerCase();
+      const id = node.id ? `#${node.id}` : '';
+      const cls = !id && typeof node.className === 'string' && node.className.trim() ? `.${node.className.trim().split(/\s+/)[0]}` : '';
+      const role = node.getAttribute('role');
+      const name = node.getAttribute('aria-label') || (node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim();
+      const text = name ? ` "${name.length > 40 ? `${name.slice(0, 40)}…` : name}"` : '';
+      return `${tag}${id}${cls}${role ? `[role=${role}]` : ''}${text}`;
+    }, null, { timeout: DIAGNOSE_MS });
+    if (cover) {
+      return { why: `another element is on top of it: ${cover}`, hint: 'close what is on top first (a notice, a banner, an open menu); ifShown() closes one that shows only sometimes.' };
+    }
+  } catch { /* the page changed while it was looked at */ }
+  return null;
+}
+
+/**
+ * Click an element a step located, the way a person does, with a friendly
+ * failure. Takes the one visible match when the locator names hidden copies
+ * too (oneVisible), clicks through Playwright's actionability (visible,
+ * stable, enabled, not covered; no in-page click), and waits for the lookup
+ * length of the configuration. On a failure it says why: nothing matches,
+ * several visible elements match (listed), hidden, disabled, or which
+ * element is on top of it.
+ *
+ * A control that shows on hover is reached as a person reaches it: hover its
+ * row first, then click it; Playwright's click keeps the pointer there.
+ *
+ * @param {import('playwright').Page} page
+ * @param {import('playwright').Locator} loc     - The element to click.
+ * @param {string} name                          - How the step names it, for the message.
+ * @param {Object} [options]
+ * @param {WebshipWorld} [options.world]         - For the configured length.
+ * @param {number} [options.timeout]             - Length in ms; default waitBudget(world, 'lookup').
+ * @param {'left'|'right'|'middle'} [options.button]
+ * @param {Array<string>} [options.modifiers]    - 'Shift', 'ControlOrMeta', …
+ * @param {string} [options.hint]                - What to try next, in place of the hint of the cause.
+ * @returns {Promise<void>}
+ */
+async function clickLocator(page, loc, name, options) {
+  const o = options || {};
+  const timeout = typeof o.timeout === 'number' && o.timeout > 0 ? o.timeout : waitBudget(o.world, 'lookup');
+  const target = await oneVisible(loc);
+  try {
+    await target.click({ timeout, button: o.button, modifiers: o.modifiers });
+  } catch (e) {
+    const reason = await whyNotActionable(target);
+    throw failure(page, `Could not click "${name}": ${reason ? reason.why : humanize(e)}.`, {
+      hint: o.hint || (reason ? reason.hint : 'wait for what the click needs first, or scope the locator to the region a person looks at.'),
+    });
+  }
+}
+
+/**
+ * Act on an element only if it shows: a welcome notice, a tour, a cookie
+ * banner that some runs show and some do not. Waits for a visible match for
+ * a bounded length (a number in ms, or the World, for its lookup length),
+ * then runs `action(match)` and returns true; returns false when nothing
+ * showed in time. Use it instead of `count()` (a notice that shows a moment
+ * later is missed), `isVisible({ timeout })` (Playwright ignores the timeout)
+ * or a swallowed `.catch(() => {})`.
+ *
+ * @param {import('playwright').Locator} loc               - The optional element.
+ * @param {number|WebshipWorld} lengthOrWorld               - Length in ms, or the World (waitBudget(world, 'lookup')).
+ * @param {function(import('playwright').Locator): Promise<*>} [action] - Runs on the visible match.
+ * @returns {Promise<boolean>} true when it showed (and the action ran).
+ */
+async function ifShown(loc, lengthOrWorld, action) {
+  const timeout = typeof lengthOrWorld === 'number' && lengthOrWorld > 0 ? lengthOrWorld : waitBudget(lengthOrWorld, 'lookup');
+  const match = loc.filter({ visible: true }).first();
+  try {
+    await match.waitFor({ state: 'visible', timeout });
+  } catch (e) {
+    if (isTimeout(e)) return false;
+    throw failure(loc.page(), 'Could not look for an element that shows only sometimes.', {
+      found: humanize(e),
+      hint: 'the page changed or closed while it was looked at; wait for the page first.',
+    });
+  }
+  if (typeof action === 'function') await action(match);
+  return true;
+}
+
 module.exports = {
   waitBudget,
   eventually,
   waitOut,
   OWN_LENGTH,
   withinTimeLimit,
+  clickLocator,
+  ifShown,
   redactSecrets,
   setRedaction,
   smartSettle,
