@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Helpers: waits</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    section { margin-bottom: 24px; }
+  </style>
+</head>
+<body>
+  <h1>Helpers: waits</h1>
+
+  <section aria-labelledby="report-title">
+    <h2 id="report-title">Report</h2>
+    <p>The report gets ready two and a half seconds after it is asked for, longer than the settle after a press.</p>
+    <button id="ask-report" type="button">Ask for the report</button>
+    <p id="report" role="status">Not asked</p>
+  </section>
+
+  <script>
+    document.getElementById('ask-report').addEventListener('click', function () {
+      document.getElementById('report').textContent = 'Preparing';
+      setTimeout(function () {
+        document.getElementById('report').textContent = 'Report ready';
+      }, 2500);
+    });
+  </script>
+</body>
+</html>

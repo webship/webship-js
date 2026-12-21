@@ -1123,7 +1123,61 @@ function failure(page, message, details) {
   return friendly(lines.join('\n'));
 }
 
+// ---------------------------------------------------------------------------
+// Helpers for step packs
+//
+// What a pack's own steps need and should not write again: a configured wait
+// length, waits that read in Node, a friendly click, typing as a person types,
+// and readers. Each one is web-first, takes its lengths from the
+// configuration, and fails through failure() / friendly().
+// See docs/17-helpers-for-step-packs.md.
+// ---------------------------------------------------------------------------
+
+// The wait lengths of worldParameters.timeouts, in ms: `lookup` for an
+// element a step is about to act on, `step` for what a step waits to see,
+// `page` for a page to load.
+const WAIT_BUDGET = Object.freeze({
+  lookup: 5000,
+  step: 10000,
+  page: 30000,
+});
+
+// A wait ends this long before the step timeout, so its friendly failure is
+// what the tester reads, not cucumber's "function timed out".
+const WAIT_BUDGET_MARGIN_MS = 5000;
+
+/**
+ * The configured length of a wait, in ms. A pack passes it to every
+ * `timeout:` of its steps instead of a literal.
+ *
+ * Read in this order: the env var `WEBSHIP_WAIT_<KIND>` (ms), then
+ * `worldParameters.timeouts.<kind>` (ms), then the default (lookup 5 s,
+ * step 10 s, page 30 s). The length is kept at least 5 s below the step
+ * timeout (`WEBSHIP_STEP_TIMEOUT`, 45 s), so the wait gives up first and its
+ * friendly failure reaches the tester.
+ *
+ * @param {WebshipWorld} [world]          - The World of the step (its worldParameters).
+ * @param {'lookup'|'step'|'page'} [kind='step']
+ * @returns {number} The length in ms.
+ */
+function waitBudget(world, kind) {
+  const name = kind === undefined || kind === null ? 'step' : String(kind);
+  if (!Object.prototype.hasOwnProperty.call(WAIT_BUDGET, name)) {
+    throw friendly({
+      message: `There is no wait length "${name}".`,
+      hint: `the wait lengths are ${Object.keys(WAIT_BUDGET).join(', ')} (worldParameters.timeouts).`,
+    });
+  }
+  const fromEnv = Number(process.env[`WEBSHIP_WAIT_${name.toUpperCase()}`]);
+  const timeouts = world && world.parameters && world.parameters.timeouts;
+  const fromConfig = timeouts ? Number(timeouts[name]) : NaN;
+  const length = fromEnv > 0 ? fromEnv : fromConfig > 0 ? fromConfig : WAIT_BUDGET[name];
+  const ceiling = Math.max(SETTLE_MIN_MS, STEP_TIMEOUT - WAIT_BUDGET_MARGIN_MS);
+  return Math.round(Math.min(length, ceiling));
+}
+
 module.exports = {
+  waitBudget,
   redactSecrets,
   setRedaction,
   smartSettle,
