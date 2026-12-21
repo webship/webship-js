@@ -18,12 +18,50 @@
     <p id="report" role="status">Not asked</p>
   </section>
 
+  <section aria-labelledby="total-title">
+    <h2 id="total-title">Total</h2>
+    <p>The total is recalculated in three passes, nine tenths of a second apart.</p>
+    <button id="recalculate" type="button">Recalculate</button>
+    <p>Total: <output id="total">$0.00</output></p>
+  </section>
+
+  <section aria-labelledby="contact-title">
+    <h2 id="contact-title">Contact</h2>
+    <p>The form refuses a message sent within three seconds of the page load, as an anti-spam time limit does.</p>
+    <form id="contact" action="#">
+      <label for="message">Message</label>
+      <input id="message" name="message" type="text" value="Hello">
+      <button type="submit">Send</button>
+    </form>
+    <p id="contact-result" role="alert"></p>
+  </section>
+
   <script>
     document.getElementById('ask-report').addEventListener('click', function () {
       document.getElementById('report').textContent = 'Preparing';
       setTimeout(function () {
         document.getElementById('report').textContent = 'Report ready';
       }, 2500);
+    });
+    var passes = ['$400.00', '$1,000.10', '$1,234.50'];
+    document.getElementById('recalculate').addEventListener('click', function () {
+      var total = document.getElementById('total');
+      total.textContent = 'Calculating';
+      (function next(i) {
+        if (i >= passes.length) return;
+        setTimeout(function () {
+          total.textContent = passes[i];
+          next(i + 1);
+        }, 900);
+      })(0);
+    });
+
+    var loadedAt = Date.now();
+    document.getElementById('contact').addEventListener('submit', function (event) {
+      event.preventDefault();
+      document.getElementById('contact-result').textContent = Date.now() - loadedAt < 3000
+        ? 'Too fast: the form was sent within three seconds.'
+        : 'Message sent';
     });
   </script>
 </body>

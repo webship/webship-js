@@ -118,7 +118,8 @@ helpers (`smartSettle`, `waitForPageLoad`, `buildSelector`, `gotoUrl`,
 `findVisibleModal` / `isAnyModalVisible`, the date helpers
 `resolveRelativeDate` / `parseRelativeOffset` / `formatRelativeDate`, and
 the error builders `friendly` / `humanize`) and the helpers for step
-packs (`waitBudget`; see `docs/17-helpers-for-step-packs.md`, unit tests
+packs (`waitBudget`, `eventually`, `waitOut`, `OWN_LENGTH`,
+`withinTimeLimit`; see `docs/17-helpers-for-step-packs.md`, unit tests
 in `npm run test:helpers`, example project in `tests/helpers-example/`).
 It also owns two
 process-level side effects: the stdout hook-line filter and the auto HTML

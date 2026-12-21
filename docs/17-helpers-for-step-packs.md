@@ -28,6 +28,9 @@ against the example pages of this repo (`npm run test:helpers-example`, with
 | Helper | For |
 | --- | --- |
 | [`waitBudget(world, kind)`](#waitbudget) | The configured length of a wait. |
+| [`eventually(world, read, test, options)`](#eventually) | Wait until a value read in Node passes a check. |
+| [`waitOut(world, ms, what)`](#waitout) | Wait out a delay the app itself requires. |
+| [`OWN_LENGTH`, `withinTimeLimit(ms, what, work)`](#own_length-and-withintimelimit) | A step whose length the scenario gives. |
 
 ## waitBudget
 
@@ -65,3 +68,84 @@ Then(/^the report should be ready$/, async function () {
 
 A flow that is really slower gets a larger length in the configuration, never
 a multiple of the configured one (`waitBudget(this) * 2`) in a step.
+
+## eventually
+
+```js
+eventually(world, read, test, { timeout, message, hint, found }) // → the value that passed
+```
+
+Wait until a value read in Node passes a check, for what no locator can
+express: an amount compared as a number, a row matching a table of fields,
+a state a server API reports in an `After` hook. It replaces the deadline
+loop (`while (Date.now() < deadline) { read; sleep }`).
+
+- `read()` runs in Node, may be async, and may need no page at all. It is
+  read again, a tenth of a second apart, until `test(value)` is truthy.
+- A read that throws counts as "not yet".
+- The length is `options.timeout`, else `waitBudget(world, 'step')`. The
+  whole wait is bounded by `withinTimeLimit`, so a read that never returns
+  ends the step plainly.
+- On a miss it throws `failure(page, message, { found, hint })`: `Found:` is
+  the last value (or `options.found(last)`), with the time it was read for;
+  `Page:` is the World's page, when it has one.
+
+```js
+Then(/^the total should be (-?[\d.,]+)$/, async function (wanted) {
+  const total = this.page.locator('#total');
+  await eventually(this, () => total.textContent(), (text) => amount(text) === amount(wanted), {
+    message: `The total did not become ${wanted}.`,
+    hint: 'recalculate it first: When I press "Recalculate"',
+  });
+});
+```
+
+```
+The total did not become 99.
+  Found: "$1,234.50" (read for 10 seconds)
+  Page: http://localhost:8080/helpers-wait.html
+  Hint: recalculate it first: When I press "Recalculate"
+```
+
+For a text on the page, `pageTextLocator(page, text).waitFor(...)` is enough;
+for a probe that must run in the page, `pollPage(page, probe, arg, ms)`.
+`eventually` is for a value Node reads and compares.
+
+## waitOut
+
+```js
+waitOut(world, ms, what)
+```
+
+The one wall-clock wait a step may make: a delay the app itself requires,
+such as an anti-spam form time limit or a rate limit between two requests.
+
+- The length comes from the configuration (a key of the pack's
+  `worldParameters`, or its env var), never from a literal; a missing or
+  non-numeric length fails plainly.
+- The step's own words say it waits: `When I wait out the form time limit`.
+- The wait is bounded by `withinTimeLimit`. A length past the step timeout
+  (45 s, `WEBSHIP_STEP_TIMEOUT`) needs a step defined with `OWN_LENGTH`.
+
+```js
+When(/^(?:I |we )*wait out the form time limit$/, async function () {
+  await waitOut(this, this.parameters.myPack.formTimeLimit, 'the form time limit');
+});
+```
+
+Any other wait is a web-first wait for what the page shows, never a sleep.
+
+## OWN_LENGTH and withinTimeLimit
+
+```js
+When(/^(?:I |we )*wait for the import(?: for (\d+) seconds)?$/, OWN_LENGTH, async function (sec) {
+  const ms = sec ? sec * 1000 : waitBudget(this, 'page');
+  await withinTimeLimit(ms, 'The wait for the import', () => importDone(this, ms));
+});
+```
+
+A step whose length the scenario gives ("within 90 seconds") takes
+`OWN_LENGTH` (no cucumber time limit) and bounds itself with
+`withinTimeLimit(ms, what, work)`: the work is ended with a plain failure 15 s
+past its length, so a page that stopped answering cannot hang the run. Both
+are exported by `webship.js` (and still by `wait.steps.js`).

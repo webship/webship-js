@@ -116,3 +116,11 @@ You generally don't. A few legitimate cases:
 - **Real animation** with a known duration (`wait 3 seconds` is fine — smart wait will exit early but the budget is still honored).
 - **Polling backend** that mutates without fetch/XHR (e.g. raw WebSocket pushes). Use a targeted edge wait: `wait for the text "..." to appear`.
 - **Off-by-design UI** that runs an `setInterval` heartbeat. The pending-timer counter only tracks `setTimeout`, so heartbeats do not block `smartSettle`: an interval never drains, and counted it would hold every step. A `setTimeout` due after the budget does not block it either.
+
+## In a step pack's own steps
+
+A pack's steps wait the same way, through the helpers of `webship.js`
+([Helpers for step packs](17-helpers-for-step-packs.md)): every length from
+`waitBudget(this, kind)` (`worldParameters.timeouts`), a value read in Node
+with `eventually(...)` instead of a deadline loop, and the one sanctioned
+wall-clock wait, `waitOut(...)`, only for a delay the app itself requires.

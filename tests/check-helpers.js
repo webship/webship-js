@@ -126,6 +126,72 @@ test('waitBudget: an unknown kind fails with the kinds there are', async () => {
 });
 
 // ---------------------------------------------------------------------------
+// eventually and waitOut (#770)
+// ---------------------------------------------------------------------------
+
+const money = (text) => Number(String(text).replace(/[^0-9.-]/g, ''));
+
+test('eventually: waits for a value read in Node and returns it', async (page) => {
+  await page.goto('/helpers-wait.html');
+  await page.getByRole('button', { name: 'Recalculate' }).click();
+  const value = await helpers.eventually(world(page), () => page.locator('#total').textContent(), (text) => money(text) === 1234.5);
+  assert.strictEqual(value, '$1,234.50');
+});
+
+test('eventually: needs no page', async () => {
+  let reads = 0;
+  const value = await helpers.eventually(world(undefined), () => { reads += 1; return reads; }, (n) => n >= 3);
+  assert.strictEqual(value, 3);
+});
+
+test('eventually: a read that throws counts as "not yet"', async () => {
+  let reads = 0;
+  const value = await helpers.eventually(world(undefined), () => {
+    reads += 1;
+    if (reads < 3) throw new Error('not ready');
+    return 'ready';
+  }, (v) => v === 'ready');
+  assert.strictEqual(value, 'ready');
+});
+
+test('eventually: a miss fails within the configured length, with the last value, the page and a hint', async (page) => {
+  await page.goto('/helpers-wait.html');
+  const started = Date.now();
+  const message = await rejectsFriendly(helpers.eventually(world(page, { timeouts: { step: 1200 } }), () => page.locator('#total').textContent(), (text) => money(text) === 99, {
+    message: 'The total did not become 99.',
+    hint: 'recalculate it first: When I press "Recalculate"',
+  }), /^The total did not become 99\.\n\s+Found: "\$0\.00" \(read for 1\.2 seconds\)\n\s+Page: .*helpers-wait\.html\n\s+Hint: recalculate it first/);
+  const took = Date.now() - started;
+  assert.ok(took >= 1100 && took < 4000, `it took ${took} ms for a length of 1200 ms:\n${message}`);
+});
+
+test('eventually: a read that keeps failing says so', async (page) => {
+  await page.goto('/helpers-wait.html');
+  await rejectsFriendly(helpers.eventually(world(page), () => { throw new Error('locator.textContent: Timeout 500ms exceeded.'); }, () => true, { timeout: 600 }),
+    /Found: the value could not be read: the page took too long to respond/);
+});
+
+test('eventually: a failure without a page names none', async () => {
+  const message = await rejectsFriendly(helpers.eventually(world(undefined), () => ({ files: 1 }), (v) => v.files === 2, { timeout: 300, message: 'The server did not list the new file.' }),
+    /^The server did not list the new file\.\n\s+Found: \{"files":1\}/, { page: false });
+  assert.doesNotMatch(message, /Page:/);
+});
+
+test('waitOut: waits the length it is given', async (page) => {
+  await page.goto('/helpers-wait.html');
+  const started = Date.now();
+  await helpers.waitOut(world(page), 700, 'the form time limit');
+  const took = Date.now() - started;
+  assert.ok(took >= 690 && took < 2000, `it took ${took} ms for 700 ms`);
+});
+
+test('waitOut: a length that is missing fails plainly', async (page) => {
+  await page.goto('/helpers-wait.html');
+  await rejectsFriendly(helpers.waitOut(world(page), undefined, 'the form time limit'), /^Could not wait out the form time limit: it has no length\.\n\s+Found: nothing/);
+  await rejectsFriendly(helpers.waitOut(world(page), 'soon', 'the form time limit'), /Found: "soon"/);
+});
+
+// ---------------------------------------------------------------------------
 // Runner
 // ---------------------------------------------------------------------------
 
