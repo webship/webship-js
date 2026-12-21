@@ -160,8 +160,9 @@ Everything shared lives here; every `*.steps.js` does
   `clickLocator` (a friendly click that says why not), `ifShown` (act on
   an element that shows only sometimes), `typeLocator` (type into a box that
   re-renders, then check the value), `chooseOption` (pick from an
-  autocomplete or a popover list) and `resolveUser` (accounts of
-  `worldParameters.users` by handle). Each one is
+  autocomplete or a popover list), `resolveUser` (accounts of
+  `worldParameters.users` by handle) and `readRows` (a table or a grid as
+  rows of named cells). Each one is
   web-first, takes its lengths from the configuration and fails through
   `failure()` / `friendly()`. `npm run test:helpers` holds their unit
   tests, and `tests/helpers-example/` is a project that runs a step of each

@@ -36,6 +36,7 @@ against the example pages of this repo (`npm run test:helpers-example`, with
 | [`typeLocator(page, loc, value, options)`](#typelocator) | Type into a box the way a person types, then check the value. |
 | [`chooseOption(page, input, value, options)`](#chooseoption) | Pick from an autocomplete, a combobox or a popover list. |
 | [`resolveUser(world, handle)`](#resolveuser) | An account of `worldParameters.users`, by its handle. |
+| [`readRows(locator, options)`](#readrows) | Read a table or a grid as rows of named cells. |
 
 ## waitBudget
 
@@ -334,3 +335,46 @@ When(/^(?:I |we )*log in as "([^"]*)"$/, async function (handle) {
 
 See [Global settings](global-settings.md#users--the-accounts-of-step-packs)
 for the `users` block.
+
+## readRows
+
+```js
+readRows(locator, { by: 'header' | 'testid', attribute, row }) // → [{ cells, values, text }]
+```
+
+Read a table or a grid the way a person reads it: rows of named cells. One
+read of the page; pair it with `eventually` to wait for a row.
+
+- The locator names a `<table>`, a `role="table"`, `"grid"` or `"treegrid"`,
+  or an element that holds one. Its own rows are read (`tr`,
+  `[role="row"]`); a table inside a cell is not. The header row names the
+  columns and is not returned.
+- `by: 'header'` (default): `cells` is keyed by the column header text, or
+  the column number when there is no header.
+- `by: 'testid'`: `cells` is keyed by the cell's test id (`attribute`,
+  default `data-testid`), or that of the first element inside it that has
+  one. With `row` (a CSS selector of the rows), every element of a row that
+  has a test id is a cell, for a list of plain `div`s.
+- `values` is the cells in column order and `text` the whole row, white
+  space collapsed. A cell that holds only a field gives the field's value.
+- No table, or several visible ones, fails with `failure()`.
+
+```js
+Then(/^the orders table should have a row with:$/, async function (dataTable) {
+  const wanted = dataTable.hashes()[0];
+  const table = this.page.getByRole('table', { name: 'Orders' });
+  await eventually(this, () => readRows(table), (rows) => rows.some((r) => Object.keys(wanted).every((k) => r.cells[k] === wanted[k])), {
+    message: 'The orders table has no such row.',
+    found: (rows) => rows.map((r) => `"${r.text}"`).join(', '),
+    hint: 'the cells are read by their column header, white space collapsed.',
+  });
+});
+```
+
+```js
+await readRows(page.locator('#transactions'), { by: 'testid', row: '[data-testid="row"]' });
+// [{ cells: { payee: 'Power company', amount: '-80.00' }, values: [...], text: 'Power company -80.00' }, …]
+```
+
+For a text in a row, the built-in `I should see "…" in the "…" row` reads
+the page as it is; `readRows` is for a pack step that compares cells.

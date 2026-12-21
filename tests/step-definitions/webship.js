@@ -1628,6 +1628,107 @@ function resolveUser(world, handle) {
   });
 }
 
+/**
+ * Read a table or a grid as a person reads it: rows of named cells. One read
+ * of the page, for a step that checks "the list should show a row with …";
+ * pair it with eventually() to wait for the row.
+ *
+ * The locator names a `<table>`, an element with `role="table"`, `"grid"` or
+ * `"treegrid"`, or an element that holds one. Its rows are `tr` and
+ * `[role="row"]` (or the `row` selector given), its own only: a table inside
+ * a cell is not read. The header row (all `th` / `columnheader`) names the
+ * columns and is not returned.
+ *
+ * - `by: 'header'` (default): a cell's name is its column header, else its
+ *   column number ("1", "2", …).
+ * - `by: 'testid'`: a cell's name is its test id (`attribute`, default
+ *   `data-testid`), or that of the first element inside it that has one.
+ *   With a `row` selector, every element of the row that has a test id is a
+ *   cell, for a grid of plain `div`s.
+ *
+ * A cell's text has its white space collapsed; a cell that holds only a field
+ * gives the field's value.
+ *
+ * @param {import('playwright').Locator} locator     - The table or grid.
+ * @param {Object} [options]
+ * @param {'header'|'testid'} [options.by='header']
+ * @param {string} [options.attribute='data-testid'] - The test id attribute.
+ * @param {string} [options.row]                     - CSS selector of the rows, for a grid with no row role.
+ * @returns {Promise<Array<{cells: Object<string, string>, values: string[], text: string}>>}
+ */
+async function readRows(locator, options) {
+  const o = options || {};
+  const by = o.by === 'testid' ? 'testid' : 'header';
+  const attribute = o.attribute || 'data-testid';
+  const page = locator.page();
+  if (!/^[A-Za-z_][-A-Za-z0-9_:.]*$/.test(attribute)) {
+    throw failure(page, `"${attribute}" is not an attribute name.`, { hint: 'name the test id attribute of the app, such as data-testid or data-test.' });
+  }
+  const table = await oneVisible(locator);
+  const count = await table.count();
+  if (count === 0) {
+    throw failure(page, 'No table or grid matches the locator, so no row could be read.', {
+      hint: 'wait for the table first: it is there once the page has loaded it (eventually() reads it again until it is). Scope the locator to the table a person reads.',
+    });
+  }
+  if (count > 1) {
+    throw failure(page, `${count} visible tables match the locator: ${(await describeElements(table)).join(', ')}.`, {
+      hint: 'scope the locator to the one a person reads, by its name: getByRole(\'table\', { name: \'Orders\' }).',
+    });
+  }
+  return table.evaluate((root, opts) => {
+    const TABLE = 'table, [role="table"], [role="grid"], [role="treegrid"]';
+    const ROW = opts.row || 'tr, [role="row"]';
+    const CELL = 'td, th, [role="cell"], [role="gridcell"], [role="columnheader"], [role="rowheader"]';
+    const HEAD = 'th, [role="columnheader"]';
+    const grid = root.matches(TABLE) ? root : (root.querySelector(TABLE) || root);
+    const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+    const textOf = (cell) => {
+      const t = clean(cell.innerText !== undefined ? cell.innerText : cell.textContent);
+      const fields = cell.querySelectorAll('input, select, textarea');
+      if (!t && fields.length === 1) {
+        const f = fields[0];
+        return f.tagName === 'SELECT' ? clean(f.selectedOptions[0] && f.selectedOptions[0].textContent) : f.value;
+      }
+      return t;
+    };
+    const ownTable = (el) => (el.parentElement ? el.parentElement.closest(TABLE) : null);
+    const rows = Array.from(grid.querySelectorAll(ROW)).filter((r) => {
+      const t = ownTable(r);
+      return t === grid || (!grid.matches(TABLE) && (t === null || !grid.contains(t)));
+    });
+    const cellsOf = (row) => {
+      if (opts.row && opts.by === 'testid') {
+        return Array.from(row.querySelectorAll(`[${opts.attribute}]`)).filter((c) => c.closest(ROW) === row);
+      }
+      return Array.from(row.querySelectorAll(CELL)).filter((c) => c.closest(ROW) === row);
+    };
+    const isHeader = (row) => {
+      const cells = cellsOf(row);
+      return cells.length > 0 && cells.every((c) => c.matches(HEAD)) && !(row.closest('tbody') && row.querySelector('td'));
+    };
+    const header = rows.find(isHeader);
+    const headers = header ? cellsOf(header).map(textOf) : [];
+    return rows.filter((r) => !isHeader(r)).map((row) => {
+      const cells = {};
+      const values = [];
+      cellsOf(row).forEach((cell, i) => {
+        const value = textOf(cell);
+        values.push(value);
+        let key;
+        if (opts.by === 'testid') {
+          const marked = cell.hasAttribute(opts.attribute) ? cell : cell.querySelector(`[${opts.attribute}]`);
+          key = marked ? marked.getAttribute(opts.attribute) : (headers[i] || String(i + 1));
+        } else {
+          key = headers[i] || String(i + 1);
+        }
+        if (!(key in cells)) cells[key] = value;
+      });
+      return { cells, values, text: clean(row.innerText !== undefined ? row.innerText : row.textContent) };
+    });
+  }, { by, attribute, row: o.row || null }, { timeout: DIAGNOSE_MS });
+}
+
 module.exports = {
   waitBudget,
   eventually,
@@ -1639,6 +1740,7 @@ module.exports = {
   typeLocator,
   chooseOption,
   resolveUser,
+  readRows,
   redactSecrets,
   setRedaction,
   smartSettle,

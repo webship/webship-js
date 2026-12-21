@@ -398,6 +398,61 @@ test('resolveUser: no accounts at all says so', async () => {
 });
 
 // ---------------------------------------------------------------------------
+// readRows (#774)
+// ---------------------------------------------------------------------------
+
+test('readRows: a table read by its column headers, white space collapsed, a field cell as its value', async (page) => {
+  await page.goto('/helpers-table.html');
+  const rows = await helpers.readRows(page.getByRole('table', { name: 'Orders' }));
+  assert.strictEqual(rows.length, 3, 'the header row and the rows of the table inside a cell are not rows of the table');
+  assert.deepStrictEqual(rows[0].cells, { Order: '1001', Customer: 'Ada Lovelace', Total: '$12.50', Status: 'Delivered', Note: 'Left at the door' });
+  assert.deepStrictEqual(rows[1].values, ['1002', 'Alan Turing', '$1,234.50', 'Packing', '']);
+  assert.match(rows[2].text, /^1003 Grace Hopper \$7\.00 Delivered/);
+});
+
+test('readRows: a grid of roles read by test id, an inner test id naming its cell', async (page) => {
+  await page.goto('/helpers-table.html');
+  const rows = await helpers.readRows(page.getByRole('grid', { name: 'Activity' }), { by: 'testid' });
+  assert.deepStrictEqual(rows.map((r) => r.cells), [
+    { date: '2026-12-01', payee: 'Landlord', amount: '-900.00' },
+    { date: '2026-12-02', payee: 'Grocery store', amount: '-54.20' },
+  ]);
+});
+
+test('readRows: a grid of roles read by header', async (page) => {
+  await page.goto('/helpers-table.html');
+  const rows = await helpers.readRows(page.getByRole('grid', { name: 'Activity' }));
+  assert.deepStrictEqual(rows[1].cells, { Date: '2026-12-02', Payee: 'Grocery store', Amount: '-54.20' });
+});
+
+test('readRows: a list of plain divs read with a row selector and test ids', async (page) => {
+  await page.goto('/helpers-table.html');
+  const rows = await helpers.readRows(page.locator('#transactions'), { by: 'testid', row: '[data-testid="row"]' });
+  assert.deepStrictEqual(rows.map((r) => r.cells), [
+    { payee: 'Power company', amount: '-80.00' },
+    { payee: 'Salary', amount: '2,500.00' },
+  ]);
+});
+
+test('readRows: pairs with eventually to wait for a row', async (page) => {
+  await page.goto('/helpers-table.html');
+  await page.getByRole('button', { name: 'Ship order 1002' }).click();
+  const table = page.getByRole('table', { name: 'Orders' });
+  const rows = await helpers.eventually(world(page), () => helpers.readRows(table), (all) => all.some((r) => r.cells.Order === '1002' && r.cells.Status === 'Shipped'));
+  assert.strictEqual(rows.length, 3);
+});
+
+test('readRows: no table fails plainly', async (page) => {
+  await page.goto('/helpers-table.html');
+  await rejectsFriendly(helpers.readRows(page.getByRole('table', { name: 'Invoices' })), /^No table or grid matches the locator, so no row could be read\.\n\s+Page: .*helpers-table\.html\n\s+Hint: wait for the table first/);
+});
+
+test('readRows: two visible tables are named', async (page) => {
+  await page.goto('/helpers-table.html');
+  await rejectsFriendly(helpers.readRows(page.getByRole('table')), /^2 visible tables match the locator: table "Orders", table "Parts of 1003"\.\n[\s\S]*Hint: scope the locator/);
+});
+
+// ---------------------------------------------------------------------------
 // Runner
 // ---------------------------------------------------------------------------
 
