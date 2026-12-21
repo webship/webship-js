@@ -77,7 +77,7 @@ HEADLESS=false SLOW_MO=800 npx cucumber-js tests/features/x.feature   # watch a 
 ```
 
 Env vars: `LAUNCH_URL`, `BROWSER`, `HEADLESS`, `SLOW_MO`, `FORCE_COLOR`,
-`WEBSHIP_AUTO_SETTLE`, `WEBSHIP_STEP_TIMEOUT`, `WEBSHIP_WAIT_LOOKUP` / `_STEP` / `_PAGE`, `WEBSHIP_REPORT_DISABLE`, `WEBSHIP_REPORT_ARGS`, `WEBSHIP_REPORT_JSON`,
+`WEBSHIP_AUTO_SETTLE`, `WEBSHIP_STEP_TIMEOUT`, `WEBSHIP_WAIT_LOOKUP` / `_STEP` / `_PAGE`, `WEBSHIP_USER_<HANDLE>_USERNAME` / `_PASSWORD`, `WEBSHIP_REPORT_DISABLE`, `WEBSHIP_REPORT_ARGS`, `WEBSHIP_REPORT_JSON`,
 `WEBSHIP_FILTER_HOOK_LINES`, `WEBSHIP_SCREENSHOT_*`, `WEBSHIP_VIDEO*`,
 `WEBSHIP_JS_ERROR_*`, `WEBSHIP_SELECTORS_BREAKPOINTS`, `DIFFY_*`. Every one of them mirrors a
 `worldParameters` key in `cucumber.js` — that file is the annotated
@@ -159,8 +159,9 @@ Everything shared lives here; every `*.steps.js` does
   for a delay the app requires), `OWN_LENGTH` and `withinTimeLimit`,
   `clickLocator` (a friendly click that says why not), `ifShown` (act on
   an element that shows only sometimes), `typeLocator` (type into a box that
-  re-renders, then check the value) and `chooseOption` (pick from an
-  autocomplete or a popover list). Each one is
+  re-renders, then check the value), `chooseOption` (pick from an
+  autocomplete or a popover list) and `resolveUser` (accounts of
+  `worldParameters.users` by handle). Each one is
   web-first, takes its lengths from the configuration and fails through
   `failure()` / `friendly()`. `npm run test:helpers` holds their unit
   tests, and `tests/helpers-example/` is a project that runs a step of each
@@ -581,12 +582,13 @@ copies be re-derived.
    rename here silently changes what every agent tells every user — which
    is the real reason for the docs rule in §3.4 and the ≥5-examples rule
    in §4.2.
-3. **Known drift to be aware of, not to "fix" here:** the agents and the
-   `/webship-js-run` skill reference a `worldParameters.users` registry and
-   an auth helper built on it. There is no `users` key in this repo's
-   `cucumber.js` or in `bin/init-webship.js` — it is a project-level
-   convention layered on top. If a user asks about `users`, say so rather
-   than adding the key on the agents' say-so.
+3. **`worldParameters.users` is read by `resolveUser()`** (the helpers for
+   step packs, `docs/17-helpers-for-step-packs.md`): accounts by handle,
+   with `WEBSHIP_USER_<HANDLE>_USERNAME` / `_PASSWORD` winning. webship-js
+   still ships no login step and no auth helper built on it: the pack that
+   logs in owns its form. The block is commented out in this repo's
+   `cucumber.js` and in `bin/init-webship.js`; the pack documents the
+   handles it expects.
 4. **Guardrails they already carry** (so don't re-litigate them): never
    commit; never overwrite a user's `.feature` or `cucumber.js` without
    explicit consent; verify a step exists before recommending it; when

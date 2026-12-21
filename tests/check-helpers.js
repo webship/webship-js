@@ -341,6 +341,63 @@ test('chooseOption: type null opens a popover list and picks from it', async (pa
 });
 
 // ---------------------------------------------------------------------------
+// resolveUser (#773)
+// ---------------------------------------------------------------------------
+
+const accounts = {
+  users: {
+    editor: { username: 'ed', password: 'editor-pass', email: 'ed@example.com', roles: ['editor'] },
+    reviewer: { password: 'reviewer-pass' },
+  },
+};
+
+test('resolveUser: an account by its handle, every key of its entry kept', async () => {
+  assert.deepStrictEqual(helpers.resolveUser(world(null, accounts), 'editor'), {
+    handle: 'editor', username: 'ed', password: 'editor-pass', email: 'ed@example.com', roles: ['editor'],
+  });
+});
+
+test('resolveUser: the username defaults to the handle', async () => {
+  const user = helpers.resolveUser(world(null, accounts), 'reviewer');
+  assert.strictEqual(user.username, 'reviewer');
+  assert.strictEqual(user.password, 'reviewer-pass');
+});
+
+test('resolveUser: the env vars win over worldParameters.users', async () => {
+  process.env.WEBSHIP_USER_EDITOR_PASSWORD = 'from-env';
+  process.env.WEBSHIP_USER_EDITOR_USERNAME = 'editor2';
+  try {
+    const user = helpers.resolveUser(world(null, accounts), 'editor');
+    assert.strictEqual(user.username, 'editor2');
+    assert.strictEqual(user.password, 'from-env');
+    assert.strictEqual(user.email, 'ed@example.com');
+  } finally {
+    delete process.env.WEBSHIP_USER_EDITOR_PASSWORD;
+    delete process.env.WEBSHIP_USER_EDITOR_USERNAME;
+  }
+});
+
+test('resolveUser: an account the env vars alone give', async () => {
+  process.env.WEBSHIP_USER_SITE_MANAGER_PASSWORD = 'manager-pass';
+  try {
+    assert.deepStrictEqual(helpers.resolveUser(world(null, accounts), 'site-manager'), { handle: 'site-manager', username: 'site-manager', password: 'manager-pass' });
+  } finally {
+    delete process.env.WEBSHIP_USER_SITE_MANAGER_PASSWORD;
+  }
+});
+
+test('resolveUser: an unknown handle lists the accounts and a near match, never a password', async (page) => {
+  await page.goto('/helpers-login.html');
+  const message = await rejectsFriendly(Promise.resolve().then(() => helpers.resolveUser(world(page, accounts), 'Editor')),
+    /^There is no account "Editor" in worldParameters\.users\.\n\s+Found: the accounts "editor", "reviewer"\n\s+Page: .*helpers-login\.html\n\s+Hint: did you mean "editor"\? add it to worldParameters\.users in cucumber\.js \(\{ username, password \}\), or set WEBSHIP_USER_EDITOR_USERNAME and WEBSHIP_USER_EDITOR_PASSWORD\./);
+  assert.doesNotMatch(message, /editor-pass|reviewer-pass/);
+});
+
+test('resolveUser: no accounts at all says so', async () => {
+  await rejectsFriendly(Promise.resolve().then(() => helpers.resolveUser(world(null), 'admin')), /Found: no accounts: worldParameters\.users is empty/, { page: false });
+});
+
+// ---------------------------------------------------------------------------
 // Runner
 // ---------------------------------------------------------------------------
 

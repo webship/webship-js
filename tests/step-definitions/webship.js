@@ -1586,6 +1586,48 @@ async function chooseOption(page, input, value, options) {
   await clickLocator(page, option, value, { world: o.world, timeout, hint: o.hint });
 }
 
+/**
+ * An account of `worldParameters.users`, by the handle a step names it with
+ * (`When I log in as "editor"`): `{ handle, username, password, … }`, with
+ * every other key of its entry (email, roles) kept.
+ *
+ * Read in this order: the env vars `WEBSHIP_USER_<HANDLE>_USERNAME` and
+ * `WEBSHIP_USER_<HANDLE>_PASSWORD` (the handle in capitals, other characters
+ * as `_`), then the entry of `worldParameters.users`; the username defaults
+ * to the handle. A handle with neither fails with the handles there are and
+ * a near match. A password is never printed.
+ *
+ * @param {WebshipWorld} world
+ * @param {string} handle
+ * @returns {{handle: string, username: string, password: (string|undefined)}}
+ */
+function resolveUser(world, handle) {
+  const key = String(handle === undefined || handle === null ? '' : handle).trim();
+  const users = (world && world.parameters && world.parameters.users) || {};
+  const prefix = `WEBSHIP_USER_${key.toUpperCase().replace(/[^A-Z0-9]+/g, '_')}_`;
+  const fromEnv = (field) => {
+    const v = process.env[prefix + field];
+    return v === undefined || v === '' ? undefined : v;
+  };
+  const listed = key && Object.prototype.hasOwnProperty.call(users, key);
+  if (!listed && fromEnv('USERNAME') === undefined && fromEnv('PASSWORD') === undefined) {
+    const known = Object.keys(users);
+    const near = known.find((h) => h.toLowerCase() === key.toLowerCase())
+      || known.find((h) => key && (h.toLowerCase().includes(key.toLowerCase()) || key.toLowerCase().includes(h.toLowerCase())));
+    throw failure(world && world.page, `There is no account "${key}" in worldParameters.users.`, {
+      found: known.length ? `the accounts ${known.map((h) => `"${h}"`).join(', ')}` : 'no accounts: worldParameters.users is empty',
+      hint: (near ? `did you mean "${near}"? ` : '') +
+        `add it to worldParameters.users in cucumber.js ({ username, password }), or set ${prefix}USERNAME and ${prefix}PASSWORD.`,
+    });
+  }
+  const entry = (listed && users[key] && typeof users[key] === 'object') ? users[key] : {};
+  return Object.assign({}, entry, {
+    handle: key,
+    username: fromEnv('USERNAME') || entry.username || key,
+    password: fromEnv('PASSWORD') !== undefined ? fromEnv('PASSWORD') : entry.password,
+  });
+}
+
 module.exports = {
   waitBudget,
   eventually,
@@ -1596,6 +1638,7 @@ module.exports = {
   ifShown,
   typeLocator,
   chooseOption,
+  resolveUser,
   redactSecrets,
   setRedaction,
   smartSettle,
