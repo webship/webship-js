@@ -31,6 +31,7 @@ This is a topical reference. For per-step examples, see the JSDoc comment above 
 | --- | --- |
 | `When I fill in "Label" with "value"` | Resolves by label / placeholder / name. `with ""` empties the field, in every fill form. A hidden, disabled or read-only field fails within 5 s, saying which |
 | `When I fill in "value" for "Label"` | Reverse phrasing |
+| `When I fill in "Label" with:` + Doc String | Fills the field with the Doc String's text, line breaks and blank lines kept. With no Doc String it clears the field. Also `with: by attr` |
 | `When I fill in "value" for "selector" by attr` | By attribute |
 | `When I fill in the following:` (table) | Bulk fill |
 | `When I select "Option" from "Label"` | `<select>` by the exact text of its label, its name, its id, or a CSS selector (`#`, `.`, `[`); the option by its text or value |

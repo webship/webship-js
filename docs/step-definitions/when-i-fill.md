@@ -11,8 +11,8 @@
 2. **When I fill in "field" with "value" by its attribute**
 3. **When I fill in "value" for "field"**
 4. **When I fill in "value" for "field" by its attribute**
-5. **When I fill in "field" with:**
-6. **When I fill in "field" with an empty value by its attribute**
+5. **When I fill in "field" with:** (a Doc String fills the field, no Doc String clears it)
+6. **When I fill in "field" with: by its attribute** (a Doc String fills the field, no Doc String clears it)
 7. **When I fill in the following:**
 8. **When I fill in the following: by its attribute**
 
@@ -21,6 +21,22 @@ Each variant supports different approaches to locating form elements—whether b
 A field that is hidden, disabled or read-only cannot be filled: the step fails within 5 seconds and says which of the three it is (`The field "Hidden note" is on the page but hidden, so it cannot be filled.`), with the page and a hint; a field named by attribute that is not on the page fails within 5 seconds too.
 
 An empty value empties the field in every form of the step: `When I fill in "Title" with ""`, `When I fill in "" for "Title"`, `When I fill in "#title" with "" by attr`, or an empty cell in the table of `I fill in the following:`.
+
+A value of several lines goes in a Doc String after `with:`, by label or by attribute. The field gets the text exactly, its line breaks and blank lines kept. With no Doc String, the same step clears the field.
+
+```gherkin
+When I fill in "Description" with:
+  """
+  line one
+
+  line two
+  """
+And I fill in "#message" with: by attr
+  """
+  Thank you for the quick reply.
+  """
+When I fill in "Comment" with:
+```
 
 ## More examples
 
