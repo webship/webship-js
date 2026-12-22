@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fill in a field with a Doc String</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    label { display: block; margin-top: 12px; }
+    textarea { width: 30em; height: 8em; }
+  </style>
+</head>
+<body>
+  <h1>Fill in a field with a Doc String</h1>
+  <p>Every field starts with a value. Under each textarea, its lines are shown one by one in brackets, so a blank line shows as [].</p>
+
+  <form id="edit-form">
+    <label for="title">Title</label>
+    <input id="title" name="title" type="text" value="Old title">
+
+    <label for="description">Description</label>
+    <textarea id="description" name="description">Old description</textarea>
+    <p>Description lines: <span id="description-lines"></span></p>
+
+    <label for="message">Message</label>
+    <textarea id="message" class="message-field" name="message">Old message</textarea>
+    <p>Message lines: <span id="message-lines"></span></p>
+  </form>
+
+  <script>
+    function showLines(id) {
+      var field = document.getElementById(id);
+      var out = document.getElementById(id + '-lines');
+      function update() {
+        var lines = field.value === '' ? [] : field.value.split('\n');
+        out.textContent = lines.length + ' ' + (lines.length === 1 ? 'line' : 'lines') +
+          (lines.length ? ': ' + lines.map(function (l) { return '[' + l + ']'; }).join(' ') : '');
+      }
+      field.addEventListener('input', update);
+      update();
+    }
+    showLines('description');
+    showLines('message');
+  </script>
+</body>
+</html>

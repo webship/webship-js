@@ -38,3 +38,29 @@ Feature: Fill steps that must fail, and what they say
     Fails with: The field "Secret" is on the page but hidden, so it cannot be filled.
     Given I am on "/fields-in-hidden-dialogs.html"
     When I fill in "Secret" with "Some words"
+
+  Scenario: A disabled field cleared with no Doc String
+    Fails with: The field "Locked code" is disabled, so it cannot be filled.
+    Given I am on "/fill-unreachable.html"
+    When I fill in "Locked code" with:
+
+  Scenario: A hidden field filled with a Doc String
+    Fails with: The field "Hidden note" is on the page but hidden, so it cannot be filled.
+    Given I am on "/fill-unreachable.html"
+    When I fill in "Hidden note" with:
+      """
+      Some words
+      """
+
+  Scenario: A field named by attribute, not on the page, cleared with no Doc String
+    Fails with: No field with "no-such-field" was found after 5 seconds.
+    Given I am on "/fill-unreachable.html"
+    When I fill in "no-such-field" with: by attr
+
+  Scenario: A field named by attribute, not on the page, filled with a Doc String
+    Fails with: No field with "no-such-field" was found after 5 seconds.
+    Given I am on "/fill-unreachable.html"
+    When I fill in "no-such-field" with: by attr
+      """
+      Some words
+      """

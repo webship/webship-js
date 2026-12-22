@@ -45,31 +45,84 @@ When(/^(I |we )*fill in "([^"]*)?" with "([^"]*)?" by( its)*(?: "([^"]*)?")* (at
 });
 
 /**
- * Clear an input field located by its label.
+ * Run a fill step whose Doc String is optional: with no Doc String the field
+ * is cleared, with one it is filled with the Doc String's text.
+ *
+ * cucumber-js gives a step its Doc String as one more argument, and accepts
+ * a definition only when it declares as many parameters as the step passes,
+ * or one more for a callback. One step text cannot have two definitions, so
+ * the definition declares one parameter after the captures and is a plain
+ * (not async) function; cucumber-js fills that parameter with:
+ *
+ * - the Doc String, when the step has one: the definition returns the
+ *   promise of the fill, as an async step does;
+ * - its callback, when the step has none: the field is cleared and the
+ *   callback is called when the fill ends, with its error if it fails.
+ *
+ * @param {string|Function} docStringOrDone - The last argument of the step.
+ * @param {(text: string) => Promise<void>} fill - Fills the field with a text.
+ * @returns {Promise<void>|undefined} The fill when the step has a Doc String.
+ */
+function fillWithOptionalDocString(docStringOrDone, fill) {
+  if (typeof docStringOrDone === 'function') {
+    const done = docStringOrDone;
+    fill('').then(() => done(), done);
+    return undefined;
+  }
+  return fill(docStringOrDone);
+}
+
+/**
+ * Fill an input field located by its label with the text of a Doc String,
+ * or clear it when the step has no Doc String. The text is filled exactly:
+ * its line breaks and blank lines are kept, so a textarea gets several
+ * lines. The field is found the way "I fill in "…" with "…"" finds it.
  *
  * Example #1: When I fill in "Username" with:
  * Example #2: And we fill in "Email" with:
  * Example #3: And I fill in "Password" with:
  * Example #4: When we fill in "Search" with:
  * Example #5: When I fill in "Comment" with:
+ * Example #6: When I fill in "Description" with:
+ *               """
+ *               Line one
+ *
+ *               Line two
+ *               """
+ * Example #7: And we fill in "Comment" with:
+ *               """
+ *               Thank you for the quick reply.
+ *               """
  *
  */
-When(/^(I |we )*fill in "([^"]*)?" with:$/, async function (pronounCase, field) {
-  await fillField(this.page, field, '', this);
+When(/^(I |we )*fill in "([^"]*)?" with:$/, function (pronounCase, field, docStringOrDone) {
+  return fillWithOptionalDocString(docStringOrDone, (text) => fillField(this.page, field, text, this));
 });
 
 /**
- * Clear an input field located by its attribute.
+ * Fill an input field located by its attribute with the text of a Doc
+ * String, or clear it when the step has no Doc String. The text is filled
+ * exactly: its line breaks and blank lines are kept.
  *
  * Example #1: When I fill in "#uname" with: by attr
  * Example #2: When I fill in "uname" with: by attr
  * Example #3: And I fill in "pwordcss" with: by "class" attr
  * Example #4: And I fill in "Your full name" with: by its "placeholder" attribute
  * Example #5: When we fill in "email" with: by its "name" attribute
+ * Example #6: When I fill in "#description" with: by attr
+ *               """
+ *               Line one
+ *
+ *               Line two
+ *               """
+ * Example #7: And we fill in "message" with: by its "name" attribute
+ *               """
+ *               Thank you for the quick reply.
+ *               """
  *
  */
-When(/^(I |we )*fill in "([^"]*)?" with: by( its)*(?: "([^"]*)?")* (attribute|attr)$/, async function (pronounCase, attrValue, itsCase, attr, attrWord) {
-  await fillLocator(this.page, this.page.locator(buildSelector(attrValue, attr)).first(), '', attrValue, this);
+When(/^(I |we )*fill in "([^"]*)?" with: by( its)*(?: "([^"]*)?")* (attribute|attr)$/, function (pronounCase, attrValue, itsCase, attr, attrWord, docStringOrDone) {
+  return fillWithOptionalDocString(docStringOrDone, (text) => fillLocator(this.page, this.page.locator(buildSelector(attrValue, attr)).first(), text, attrValue, this));
 });
 
 /**
