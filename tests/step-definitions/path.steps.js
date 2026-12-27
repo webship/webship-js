@@ -96,7 +96,14 @@ Then('current url should not have the {string} parameter with the {string} value
 });
 
 /**
- * Re-open the browser context with HTTP basic-auth credentials.
+ * Sign in with HTTP basic authentication: the browser answers the site's
+ * sign-in challenge with these credentials from here on.
+ *
+ * The scenario's browser context is kept, with everything it holds: the
+ * cookies and storage of earlier steps, a running video recording, the
+ * request log, JavaScript-error capture and the smart waits. The credentials
+ * go only to the origin of the launch URL (`worldParameters.launchUrl`), so a
+ * sign-in challenge from another host does not get them.
  *
  * Example #1: Given the basic authentication with the username "admin" and the password "secret"
  * Example #2: Given the basic authentication with the username "guest" and the password "guest"
@@ -106,16 +113,27 @@ Then('current url should not have the {string} parameter with the {string} value
  *
  */
 Given('the basic authentication with the username {string} and the password {string}', async function (user, pass) {
-  // Replace context with one that has HTTP basic auth credentials.
-  await this.context.close();
-  const playwright = require('playwright');
-  const playwrightConfig = require(require('path').join(process.cwd(), 'playwright.config'));
-  this.context = await this.playwrightBrowser.newContext({
-    ...playwrightConfig.contextOptions,
-    httpCredentials: { username: user, password: pass },
-  });
-  this.page = await this.context.newPage();
+  const credentials = { username: user, password: pass };
+  const origin = siteOrigin(this.launchUrl);
+  if (origin) credentials.origin = origin;
+  if (this.context && typeof this.context.setHTTPCredentials === 'function') {
+    await this.context.setHTTPCredentials(credentials);
+    return;
+  }
+  // A Playwright without setHTTPCredentials: a new context through the World,
+  // which keeps the smart waits, the viewport, the cookies and the page setups.
+  await this.replaceContext({ httpCredentials: credentials });
 });
+
+// The origin (scheme://host:port) of the launch URL, or '' when it has none.
+function siteOrigin(launchUrl) {
+  try {
+    const origin = new URL(String(launchUrl || '')).origin;
+    return origin && origin !== 'null' ? origin : '';
+  } catch {
+    return '';
+  }
+}
 
 /**
  * Navigate one step back in the browser history.
