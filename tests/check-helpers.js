@@ -485,7 +485,41 @@ test('readRows: two visible tables are named', async (page) => {
 // ---------------------------------------------------------------------------
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.css': 'text/css', '.js': 'text/javascript' };
+// ---------------------------------------------------------------------------
+// sendRequest (#846)
+// ---------------------------------------------------------------------------
+
+test('sendRequest: a text body goes out as written under a JSON Content-Type, malformed JSON too', async (page, base) => {
+  const sent = await helpers.sendRequest(null, { method: 'POST', url: `${base}/__echo`, headers: { 'Content-Type': 'application/json' }, data: '{not valid json}' });
+  assert.deepStrictEqual(sent.data, { type: 'application/json', body: '{not valid json}' });
+});
+
+test('sendRequest: a JSON text body keeps its own spacing', async (page, base) => {
+  const sent = await helpers.sendRequest(null, { method: 'PUT', url: `${base}/__echo`, headers: { 'Content-Type': 'application/json' }, data: '{ "name": "Sample" }' });
+  assert.deepStrictEqual(sent.data, { type: 'application/json', body: '{ "name": "Sample" }' });
+});
+
+test('sendRequest: a text body with no Content-Type still goes out as a form body', async (page, base) => {
+  const sent = await helpers.sendRequest(null, { method: 'POST', url: `${base}/__echo`, data: 'name=Sample&role=editor' });
+  assert.deepStrictEqual(sent.data, { type: 'application/x-www-form-urlencoded', body: 'name=Sample&role=editor' });
+});
+
+test('sendRequest: an object body is still sent as JSON', async (page, base) => {
+  const sent = await helpers.sendRequest(null, { method: 'POST', url: `${base}/__echo`, data: { name: 'Sample' } });
+  assert.deepStrictEqual(sent.data, { type: 'application/json', body: '{"name":"Sample"}' });
+});
+
 const server = http.createServer((req, res) => {
+  // /__echo answers with the body it received, as it received it.
+  if (req.url.startsWith('/__echo')) {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end(JSON.stringify({ type: req.headers['content-type'] || '', body: Buffer.concat(chunks).toString('utf8') }));
+    });
+    return;
+  }
   const file = path.join(ROOT, 'examples', decodeURIComponent(new URL(req.url, 'http://x').pathname));
   if (!file.startsWith(path.join(ROOT, 'examples')) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404);

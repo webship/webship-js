@@ -429,7 +429,8 @@ function hasHeader(headers, name) {
  * Send an HTTP request with Playwright's request API and return the answer
  * as `{ status, statusText, headers, data, config }`: header names are in
  * lower case and `data` is the parsed JSON when the body is JSON, the body
- * text otherwise. No status code throws.
+ * text otherwise. A text body goes out as written, whatever its
+ * Content-Type; an object goes out as JSON. No status code throws.
  *
  * `session: true` sends the request through the browser context, so it
  * shares the cookies, the credentials and the extra headers of the page.
@@ -448,7 +449,11 @@ async function sendRequest(world, { method, url, headers, data, session }) {
   if (!hasHeader(sent, 'accept')) sent.Accept = 'application/json, text/plain, */*';
   const options = { method: verb, headers: sent, failOnStatusCode: false };
   if (data !== undefined && data !== null) {
-    options.data = data;
+    // A text body goes out as written, whatever its Content-Type: Playwright
+    // would send a string that is not valid JSON under application/json as a
+    // JSON string ("{not valid json}" in quotes), so a test of a malformed
+    // body would never reach the server. An object is still sent as JSON.
+    options.data = typeof data === 'string' ? Buffer.from(data, 'utf8') : data;
     // A raw text body with no declared type goes out as a form body.
     if (typeof data === 'string' && !hasHeader(sent, 'content-type') && /^(POST|PUT|PATCH)$/.test(verb)) {
       sent['Content-Type'] = 'application/x-www-form-urlencoded';
