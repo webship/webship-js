@@ -4,7 +4,7 @@
 // press, click (text / attr / row / link follow), and file attach.
 
 const { When } = require('@cucumber/cucumber');
-const { buildSelector, friendly, resolveAssetFile, registeredNameHint, waitBudget } = require('./webship');
+const { buildSelector, clickLocator, failure, friendly, resolveAssetFile, registeredNameHint, waitBudget } = require('./webship');
 
 // Wrap a Playwright action with a friendlier error pointing at the
 // failing locator + Gherkin step. Pass `label` describing the step
@@ -45,12 +45,87 @@ function wholeText(text) {
   return new RegExp('^\\s*' + words + '\\s*$');
 }
 
+// The roles a person clicks by their text beside links and buttons: the items
+// of a menu, the tabs of a tab list and the options of a list box, as most UI
+// libraries draw them (`<div role="menuitem">`).
+const ITEM_ROLES = ['menuitem', 'menuitemcheckbox', 'menuitemradio', 'tab', 'option'];
+
+const BUTTONS = 'button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"]';
+const LINKS_AND_BUTTONS = 'a, button, [role="button"], [role="link"], input[type="button"], input[type="submit"]';
+
+// The element a person means by a name, looked for in turn: by its text, by
+// its accessible name (an aria-label, hidden text left out), an item of a menu,
+// a tab or an option, then a link or a button that holds an element with that
+// whole text (a card whose link also holds a label and a price).
+function pressCandidates(page, name) {
+  return [
+    page.getByRole('button', { name, exact: true }),
+    page.locator(BUTTONS).filter({ hasText: wholeText(name) }),
+    page.getByRole('link', { name, exact: true }),
+    page.locator('a').filter({ hasText: wholeText(name) }),
+    ...ITEM_ROLES.map((role) => page.getByRole(role, { name, exact: true })),
+    page.locator(LINKS_AND_BUTTONS).filter({ has: page.getByText(name, { exact: true }) }),
+  ];
+}
+
+function clickCandidates(page, name) {
+  return [
+    page.locator(LINKS_AND_BUTTONS).filter({ hasText: wholeText(name) }),
+    page.getByRole('link', { name, exact: true }),
+    page.getByRole('button', { name, exact: true }),
+    ...ITEM_ROLES.map((role) => page.getByRole(role, { name, exact: true })),
+    page.locator(LINKS_AND_BUTTONS).filter({ has: page.getByText(name, { exact: true }) }),
+  ];
+}
+
+// Click the first visible element of the first group that has one. Waits for
+// any of them to show, for the lookup length of the configuration; a hidden
+// match (the copy of a link in a closed menu, a desktop menu kept in a phone's
+// page) is passed over. Fails with what was looked for, the page and a hint:
+// nothing has that name, or every match is hidden.
+async function clickVisible(world, name, groups, what, registryHint, noun) {
+  const page = world.page;
+  const timeout = waitBudget(world, 'lookup');
+  const all = groups.reduce((one, other) => one.or(other));
+  const shown = await all.filter({ visible: true }).first()
+    .waitFor({ state: 'visible', timeout })
+    .then(() => true, () => false);
+  if (!shown) {
+    const found = await all.count();
+    if (found > 0) {
+      throw failure(page, `Could not ${what} "${name}": the page has ${found === 1 ? 'an element' : `${found} elements`} with that name, but none is visible.`, {
+        hint: registryHint || 'an element in a closed menu, a collapsed section or a tab that is not open shows once that is opened; press or click what opens it first.',
+      });
+    }
+    throw failure(page, `Could not ${what} "${name}": no ${noun || 'link, button, menu item, tab or option with that name'} is on the page.`, {
+      hint: registryHint || 'check the text a person reads on it, letter case included; use the "by attr" form for an element with no readable name, or "wait for … to appear" when it renders late.',
+    });
+  }
+  for (const group of groups) {
+    const visible = group.filter({ visible: true });
+    if (await visible.count() > 0) {
+      await clickLocator(page, visible.first(), name, { world, hint: registryHint || undefined });
+      return;
+    }
+  }
+  // It went while the groups were read: say why it cannot be clicked.
+  await clickLocator(page, all, name, { world, hint: registryHint || undefined });
+}
+
 // ---------------------------------------------------------------------------
 // Press / click — by visible text
 // ---------------------------------------------------------------------------
 
 /**
  * Press a button, submit input, or link by its visible text.
+ *
+ * Looks, in turn, for a button by its accessible name (an icon button named
+ * by its aria-label; hidden text inside a button left out), a button by its
+ * text, a link, a menu item, a tab or an option, then a link or a button that
+ * holds an element with that whole text (a card). A button wins over a link of
+ * the same name, and the first visible match is pressed: a hidden copy in a
+ * closed menu is passed over. Waits for the lookup length of the
+ * configuration (`worldParameters.timeouts.lookup`).
  *
  * Example #1: When I press "Log In"
  * Example #2: And I press the "Log In" button
@@ -60,13 +135,7 @@ function wholeText(text) {
  *
  */
 When(/^(I |we )*press( the)* "([^"]*)?"( button)*$/, async function (pronounCase, theCase, element, buttonCase) {
-  const page = this.page;
-  await actOrExplain('press button', element, async () => {
-    await page.locator('button, input[type="button"], input[type="submit"], [role="button"], a')
-      .filter({ hasText: wholeText(element) })
-      .first()
-      .click();
-  }, clickRegistryHint(this, element));
+  await clickVisible(this, element, pressCandidates(this.page, element), 'press', clickRegistryHint(this, element));
 });
 
 /**
@@ -80,11 +149,18 @@ When(/^(I |we )*press( the)* "([^"]*)?"( button)*$/, async function (pronounCase
  *
  */
 When(/^(I |we )*press "([^"]*)?" by( its)*(?: "([^"]*)?")* (attribute|attr)$/, async function (pronounCase, attrValue, itsCase, attr, attrWord) {
-  await this.page.locator(buildSelector(attrValue, attr)).first().click();
+  await clickVisible(this, attrValue, [this.page.locator(buildSelector(attrValue, attr))], 'press', '', 'element with that attribute');
 });
 
 /**
  * Click a link or button by its visible text.
+ *
+ * Looks, in turn, for a link or a button by its text, by its accessible name
+ * (an aria-label), a menu item, a tab or an option, then a link or a button
+ * that holds an element with that whole text (a card whose link also holds a
+ * label and a price). The first visible match is clicked: a hidden copy in a
+ * closed menu is passed over. Waits for the lookup length of the
+ * configuration (`worldParameters.timeouts.lookup`).
  *
  * Example #1: When I click "Contact Us"
  * Example #2: And I click "aboutUs"
@@ -94,13 +170,7 @@ When(/^(I |we )*press "([^"]*)?" by( its)*(?: "([^"]*)?")* (attribute|attr)$/, a
  *
  */
 When(/^(I |we )*click "([^"]*)?"$/, async function (pronounCase, item) {
-  const page = this.page;
-  await actOrExplain('click', item, async () => {
-    await page.locator('a, button, [role="button"], input[type="button"], input[type="submit"]')
-      .filter({ hasText: wholeText(item) })
-      .first()
-      .click();
-  }, clickRegistryHint(this, item));
+  await clickVisible(this, item, clickCandidates(this.page, item), 'click', clickRegistryHint(this, item));
 });
 
 /**
@@ -114,7 +184,7 @@ When(/^(I |we )*click "([^"]*)?"$/, async function (pronounCase, item) {
  *
  */
 When(/^(I |we )*click "([^"]*)?" by( its)*(?: "([^"]*)?")* (attribute|attr)$/, async function (pronounCase, attrValue, itsCase, attr, attrWord) {
-  await this.page.locator(buildSelector(attrValue, attr)).first().click();
+  await clickVisible(this, attrValue, [this.page.locator(buildSelector(attrValue, attr))], 'click', '', 'element with that attribute');
 });
 
 /**
