@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>A table that loads after the page | Webship-js</title>
+</head>
+<body>
+  <h1>Users</h1>
+  <table>
+    <thead><tr><th>Name</th><th>Role</th><th>Status</th></tr></thead>
+    <tbody id="users"><tr><td colspan="3">Loading…</td></tr></tbody>
+  </table>
+  <script>
+    // The rows come a moment after the page, as from a server.
+    setTimeout(function () {
+      document.getElementById('users').innerHTML =
+        '<tr><td>John Smith</td><td>Admin</td><td>Active</td></tr>' +
+        '<tr><td>Jane Doe</td><td>Editor</td><td>Active <span style="display:none">Admin</span></td></tr>';
+    }, 1000);
+  </script>
+</body>
+</html>

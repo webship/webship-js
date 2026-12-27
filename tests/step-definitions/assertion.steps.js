@@ -134,6 +134,13 @@ Then(/^(I |we )*should( not)* see text matching "([^"]*)?"$/, async function (pr
 /**
  * Assert text is or is not visible inside a table row identified by text.
  *
+ * Reads the visible text of the visible rows that hold the row's text, and
+ * waits for the lookup length of the configuration
+ * (`worldParameters.timeouts.lookup`): a table that loads after the page is
+ * waited for. The `not` form fails when no row holds the row's text, so an
+ * empty or still-loading table does not pass it; it waits for the text to go
+ * from the row.
+ *
  * Example #1: Then I should see "Active" in the "John Smith" row
  * Example #2: Then I should see "In Stock" in the "Product A" row
  * Example #3: Then we should see "Processing" in the "Order #12345" row
@@ -144,25 +151,58 @@ Then(/^(I |we )*should( not)* see text matching "([^"]*)?"$/, async function (pr
  *
  */
 Then(/^(I |we )*should( not)* see "([^"]*)?" in( the)* "([^"]*)?" row$/, async function (pronounCase, notCase, expectedText, theCase, rowIdentifier) {
-  const found = await this.page.evaluate(({ id, text }) => {
-    const rows = Array.from(document.querySelectorAll('tr'));
-    return rows.filter(r => r.textContent.includes(id)).some(r => r.textContent.includes(text));
-  }, { id: rowIdentifier, text: expectedText });
-  if (notCase && found) {
-    throw failure(this.page, `The "${rowIdentifier}" row contains "${expectedText}", but it should not.`, {
-      hint: `the row is every table row whose text contains "${rowIdentifier}".`,
+  const page = this.page;
+  const id = collapse(rowIdentifier);
+  const text = collapse(expectedText);
+  // The visible rows that hold the row's text, read as a person reads them.
+  const read = async () => {
+    const rows = (await page.locator('tr').filter({ visible: true }).evaluateAll(visibleRowTexts)).map(collapse).filter((row) => row.includes(id));
+    return { rows, has: rows.some((row) => row.includes(text)) };
+  };
+  const done = (state) => state.rows.length > 0 && (notCase ? !state.has : state.has);
+  const last = (await readUntil(this, read, done, waitBudget(this, 'lookup'))) || { rows: [], has: false };
+  if (done(last)) return;
+  if (!last.rows.length) {
+    throw failure(page, `No table row contains "${rowIdentifier}", so "${expectedText}" could not be looked for in it.`, {
+      hint: `the step waited ${seconds(waitBudget(this, 'lookup'))} for a visible table row that holds "${rowIdentifier}"; check its spelling and letter case, or wait for the table to load.`,
     });
   }
-  if (!notCase && !found) {
-    const rows = await this.page.locator('tr').filter({ hasText: rowIdentifier }).count();
-    throw failure(this.page, rows
-      ? `The "${rowIdentifier}" row does not contain "${expectedText}".`
-      : `No table row contains "${rowIdentifier}", so "${expectedText}" could not be looked for in it.`, {
-      found: rows ? `"${excerpt(await this.page.locator('tr').filter({ hasText: rowIdentifier }).first().textContent())}"` : undefined,
-      hint: 'check the spelling and the letter case of both texts; the step reads the table rows that are on the page now.',
+  if (notCase) {
+    throw failure(page, `The "${rowIdentifier}" row contains "${expectedText}", but it should not.`, {
+      found: `"${excerpt(last.rows.find((row) => row.includes(text)))}"`,
+      hint: `the row is every visible table row whose text contains "${rowIdentifier}".`,
     });
   }
+  throw failure(page, `The "${rowIdentifier}" row does not contain "${expectedText}".`, {
+    found: `"${excerpt(last.rows[0])}"`,
+    hint: 'check the spelling and the letter case of both texts; the step reads the visible text of the rows, as a person reads them.',
+  });
 });
+
+// The text of each table row without its hidden parts (a tooltip, a label
+// kept for later), cell by cell. Read only. The source text is kept, not the
+// text as a style shows it: a badge drawn in capitals still reads "Admin".
+function visibleRowTexts(rows) {
+  const shown = (el) => !el || typeof el.checkVisibility !== 'function' || el.checkVisibility({ visibilityProperty: true });
+  const textOf = (node) => {
+    let out = '';
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      if (shown(text.parentElement)) out += text.textContent;
+    }
+    return out;
+  };
+  return rows.map((row) => {
+    const cells = Array.from(row.children);
+    return cells.length ? cells.map(textOf).join(' ') : textOf(row);
+  });
+}
+
+// White space as a person reads it: the tabs between cells, line breaks and
+// runs of spaces are one space.
+function collapse(value) {
+  return String(value === undefined || value === null ? '' : value).replace(/\s+/g, ' ').trim();
+}
 
 // ---------------------------------------------------------------------------
 // Element existence + content
