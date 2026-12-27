@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Press and click what a person sees | Webship-js</title>
+  <style>.closed, .desktop-only { display: none; }</style>
+</head>
+<body>
+  <!-- A header link before the form's button of the same name. -->
+  <header>
+    <a href="#register-page">Register</a>
+    <!-- An icon button named only by its aria-label. -->
+    <button type="button" aria-label="Menu" id="menu-button"><svg width="16" height="16" aria-hidden="true"><rect width="16" height="2"/></svg></button>
+    <!-- The desktop menu, hidden on a phone, comes first in the page. -->
+    <nav class="desktop-only" aria-label="Desktop"><a href="#desktop-products">Products</a></nav>
+    <nav aria-label="Mobile"><a href="#mobile-products">Products</a></nav>
+    <!-- A closed dropdown holds a "Create" link before the visible Create button. -->
+    <ul class="closed"><li><a href="#create-from-menu">Create</a></li></ul>
+    <!-- A closed dropdown holds the only "Delete" link. -->
+    <ul class="closed"><li><a href="#delete-from-menu">Delete</a></li></ul>
+  </header>
+  <main>
+    <h1>Press and click what a person sees</h1>
+    <p id="result"></p>
+
+    <form onsubmit="event.preventDefault(); say('The registration form was sent.');">
+      <button type="submit">Register</button>
+    </form>
+
+    <button type="button" onclick="say('Created.')">Create</button>
+
+    <button type="button" onclick="say('The network was created.')">Create the network<span style="display:none">Creating network...</span></button>
+
+    <span class="save-button closed" onclick="say('The hidden save was pressed.')">Save</span>
+    <span class="save-button" role="button" onclick="say('Saved by attribute.')">Save</span>
+
+    <div role="menu" aria-label="Row actions">
+      <div role="menuitem" tabindex="-1" onclick="say('Archived.')">Archive</div>
+      <div role="menuitem" tabindex="-1" onclick="say('Duplicated.')">Duplicate</div>
+    </div>
+
+    <div role="tablist">
+      <div role="tab" tabindex="0" onclick="say('The Billing tab is open.')">Billing</div>
+    </div>
+
+    <a href="#card-laptop-pro" class="card"><h3>Laptop Pro</h3><span>Electronics</span> <span>$999</span></a>
+  </main>
+  <script>
+    function say(text) { document.getElementById('result').textContent = text; }
+    document.getElementById('menu-button').addEventListener('click', function () { say('The menu is open.'); });
+  </script>
+</body>
+</html>

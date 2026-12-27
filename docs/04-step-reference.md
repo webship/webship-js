@@ -20,11 +20,11 @@ This is a topical reference. For per-step examples, see the JSDoc comment above 
 
 | Step | Notes |
 | --- | --- |
-| `When I click "Text"` | Finds link/button by visible text |
+| `When I click "Text"` | Finds link/button by visible text, then by accessible name, a menu item, tab or option, then a card link holding the text; clicks the first visible match |
 | `When I click "value" by attr` | Finds by id/class/name/aria/data-test |
 | `When I click "Text" in the "Row" row` | Click inside a table row |
 | `Then I should (not) see "Text" in the "Row" row` | Waits up to the lookup length (5 s) for a visible row that holds "Row" and reads its visible text (hidden parts left out, the source text kept); the `not` form fails when no row holds "Row" |
-| `When I press "Submit" button` | Native form submit / role=button |
+| `When I press "Submit" button` | A button by accessible name (aria-label) or text first, then a link, a menu item, tab or option; the first visible match |
 
 ## Form fields
 
