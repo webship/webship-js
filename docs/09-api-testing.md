@@ -37,6 +37,8 @@ When I send a PUT request to "/users/1" with form data:
   """
 ```
 
+A body given in a Doc String goes out as written, whatever the `Content-Type`: under `application/json` a body that is not valid JSON (`{not valid json}`) reaches the server as it is, so a test of the API's answer to a malformed body sends one.
+
 Form data takes one `name=value` field per line. Each line is split on its first `=`, so a value keeps the `=` it holds (`redirect=/account?tab=profile` sends `/account?tab=profile`).
 
 ## Asserting responses
