@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>A list that is reordered | Webship-js</title>
+</head>
+<body>
+  <h1>Menu order</h1>
+  <ol id="menu"><li>Home</li><li>About</li><li>Contact</li></ol>
+  <button type="button" onclick="moveUp()">Move Contact up</button>
+  <script>
+    // The new order shows 2.5 s after the click, as after a slow save: later than the settle after a click waits for (1.5 s), within the lookup length (5 s).
+    function moveUp() {
+      setTimeout(function () {
+        var menu = document.getElementById('menu');
+        menu.insertBefore(menu.children[2], menu.children[1]);
+      }, 2500);
+    }
+  </script>
+</body>
+</html>
