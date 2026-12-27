@@ -754,6 +754,8 @@ Then(/^(?:the JSON response should have|the API response should have|the JSON pr
 
 /**
  * Verify a JSON property exists, named by a dot path or a JSON Pointer.
+ * A property that is there with `null` or `""` passes: to check that it holds
+ * a value, use `the JSON property "…" should have a value`.
  *
  * Example #1: Then the JSON response should have property "id"
  * Example #2: Then the API response should contain property "user.email"
@@ -805,6 +807,56 @@ Then(/^(?:the JSON response should not have property|the API response should not
     });
   }
 });
+
+/**
+ * Verify a JSON property has a value: it is there and it is not `null`, an
+ * empty text (`""`), an empty list (`[]`) or an empty object (`{}`). `false`
+ * and `0` are values. The `not` form passes when the property is missing or
+ * has one of those empty values. The path is a dot path or a JSON Pointer, as
+ * in the other property steps.
+ *
+ * `the JSON response should have property "…"` only checks that the key is
+ * there, `null` included; this is the step that tells a PATCH that kept a
+ * field from one that emptied it.
+ *
+ * Example #1: Then the JSON property "description" should have a value
+ * Example #2: Then the JSON property "data.0.attributes.title" should have a value
+ * Example #3: And the JSON property "/user/email" should have a value
+ * Example #4: Then the JSON property "deletedAt" should not have a value
+ * Example #5: And the JSON property "errors" should not have a value
+ * Example #6: Then the JSON property "items[0].id" should have a value
+ */
+Then(/^the JSON property "([^"]*)" should (not )?have a value$/, function (propertyPath, not) {
+  if (!apiResponse) {
+    throw friendly('No API response available. Make sure to send a request first.');
+  }
+  const result = resolveJsonPath(apiResponse.data, propertyPath);
+  const empty = !result.found || isEmptyValue(result.value);
+  if (!not && empty) {
+    if (!result.found) {
+      throw apiFailure(`The JSON response has no "${propertyPath}": ${missingPart(result)}.`, { hint: PATH_HINT });
+    }
+    throw apiFailure(`The JSON property "${propertyPath}" has no value: it is ${shownValue(result.value)}.`, {
+      hint: 'null, an empty text, an empty list and an empty object count as no value; false and 0 are values.',
+    });
+  }
+  if (not && !empty) {
+    throw apiFailure(`The JSON property "${propertyPath}" has a value, but it should not.`, {
+      found: shownValue(result.value),
+      hint: 'the not form passes when the property is missing, null, an empty text, an empty list or an empty object.',
+    });
+  }
+});
+
+/**
+ * Whether a JSON value counts as no value: null, "", [] or {}.
+ */
+function isEmptyValue(value) {
+  if (value === null || value === undefined || value === '') return true;
+  if (Array.isArray(value)) return value.length === 0;
+  if (typeof value === 'object') return Object.keys(value).length === 0;
+  return false;
+}
 
 /**
  * Verify the response is valid JSON.

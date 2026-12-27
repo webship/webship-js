@@ -1,0 +1,11 @@
+{
+  "id": 7,
+  "title": "Sample title",
+  "description": null,
+  "summary": "",
+  "tags": [],
+  "meta": {},
+  "published": false,
+  "views": 0,
+  "author": {"name": "Alice", "bio": null}
+}
