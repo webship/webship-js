@@ -161,6 +161,8 @@ For HTTP basic auth on the next page navigation, see also `path.steps.js`:
 Given the basic authentication with the username "admin" and the password "secret"
 ```
 
+The step keeps the scenario's browser context, with its cookies, a running video, the request log and the smart waits, and sends the credentials only to the origin of the launch URL.
+
 ## Short-form REST steps
 
 A parallel short-form lives in `rest.steps.js` for quick smoke tests. A path is joined to the launch URL, an absolute URL is requested as written, and the request goes through the browser context: it shares the session cookies and the HTTPS setting of the page.

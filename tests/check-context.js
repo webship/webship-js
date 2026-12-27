@@ -6,7 +6,8 @@
 // new page keeps what the scenario had set up: the viewport of the @mobile
 // tag, the smart-wait probes of the init script (a pending timer is counted),
 // JavaScript-error capture, a running request log, the cookies, and video
-// recording while it is on.
+// recording while it is on. The basic-authentication step keeps the context
+// it was given, with all of that.
 //
 // The check serves its own page on a free local port, so no other server is
 // needed.
@@ -86,6 +87,15 @@ const start = [
   '    When I start video recording',
   '    And I am on "/"',
 ];
+const basicAuth = [
+  '    Given I am on "/"',
+  '    And the cookie "session" is "kept"',
+  '    And I start recording network requests',
+  '    And I start video recording',
+  '    When the basic authentication with the username "admin" and the password "secret"',
+  '    And I am on "/private"',
+  '    Then I should see "The private page"',
+];
 const scenarios = [
   ['@mobile', 'Restoring an auth state keeps the viewport of the tag', restore, [
     '    Then the window should be 375 by 667',
@@ -122,6 +132,16 @@ const scenarios = [
     '    When I press "Boom"',
     '    Then 1 JavaScript error should have been captured',
   ]],
+  ['@mobile', 'Basic authentication keeps the context: the viewport, the video, the cookies, the smart waits, the request log and JavaScript-error capture', basicAuth, [
+    '    And the page should be recording a video',
+    '    And the window should be 375 by 667',
+    '    And the smart waits should count a pending timer',
+    '    And the cookie "session" should still be "kept"',
+    '    When the page fetches "/api"',
+    '    Then a GET request to "*/api" should have been made',
+    '    When I press "Boom"',
+    '    Then 1 JavaScript error should have been captured',
+  ]],
 ];
 fs.writeFileSync(feature, [
   'Feature: A step that replaces the browser context keeps what the scenario set up',
@@ -136,6 +156,17 @@ fs.writeFileSync(feature, [
 ].join('\n'));
 
 const server = http.createServer((req, res) => {
+  // A page behind HTTP basic authentication (admin / secret).
+  if (req.url === '/private') {
+    if (req.headers.authorization !== `Basic ${Buffer.from('admin:secret').toString('base64')}`) {
+      res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Private"', 'Content-Type': 'text/plain' });
+      res.end('Sign in first.');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(PAGE.replace('<h1>A page in a new browser context</h1>', '<h1>The private page</h1>'));
+    return;
+  }
   if (req.url === '/api') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end('{"ok":true}');
@@ -211,5 +242,5 @@ function finish(errors) {
     console.error('A replaced browser context:\n  - ' + problems.join('\n  - '));
     process.exit(1);
   }
-  console.log('A replaced browser context keeps the viewport, the smart waits, the cookies, JavaScript-error capture, the request log and video recording.');
+  console.log('A replaced browser context keeps the viewport, the smart waits, the cookies, JavaScript-error capture, the request log and video recording; basic authentication keeps the context.');
 }
