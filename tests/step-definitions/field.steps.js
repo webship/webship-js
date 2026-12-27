@@ -4,7 +4,7 @@
 
 const { Given, When, Then } = require('@cucumber/cucumber');
 const assert = require('assert');
-const { friendly, failure, fillLocator, humanize, isTimeout, setChecked, waitBudget, seconds, readUntil } = require('./webship');
+const { friendly, failure, fillLocator, humanize, isTimeout, setChecked, waitBudget, seconds, readUntil, oneVisible, excerpt } = require('./webship');
 
 // Resolve a field by label, name, id, or selector.
 function fieldLocator(page, field) {
@@ -343,6 +343,94 @@ Then('the field {string} should have {string} state', async function (field, sta
       hint: 'a disabled field is neither editable nor read-only; a read-only field is enabled but its value cannot be changed.',
     });
   }
+});
+
+// The field a validation step reads, found the way `I fill in` finds one: by
+// its label, its placeholder, its name, then an id or a CSS selector. Waits
+// for the lookup length for it to be on the page; null when it is not.
+async function validationField(world, field) {
+  const page = world.page;
+  const find = async () => {
+    const byLabel = page.getByLabel(field, { exact: true });
+    if (await byLabel.count() > 0) return oneVisible(byLabel);
+    const byPlaceholder = page.getByPlaceholder(field, { exact: true });
+    if (await byPlaceholder.count() > 0) return byPlaceholder.first();
+    const byName = page.locator(`[name="${field.replace(/["\\]/g, '\\$&')}"]`);
+    if (await byName.count() > 0) return byName.first();
+    const other = await getField(page, field);
+    return (await other.count()) > 0 ? other : null;
+  };
+  return (await readUntil(world, find, (loc) => !!loc, waitBudget(world, 'lookup'))) || null;
+}
+
+// The browser's own validation of a field: whether it is valid, its message
+// and its value. Read only.
+function readValidity(loc) {
+  return loc.first().evaluate((el) => ({
+    valid: !el.validity || el.validity.valid,
+    message: el.validationMessage || '',
+    value: 'value' in el ? String(el.value) : '',
+  }));
+}
+
+async function checkValidity(world, field, test, failed) {
+  const loc = await validationField(world, field);
+  if (!loc) {
+    throw failure(world.page, `The field "${field}" was not found on the page after ${seconds(waitBudget(world, 'lookup'))}.`, {
+      hint: `"${field}" is read as the text of a label, a placeholder or a name, else as an id or a CSS selector that starts with #, . or [.`,
+    });
+  }
+  const last = await readUntil(world, () => readValidity(loc), test, waitBudget(world, 'lookup'));
+  if (last && test(last)) return;
+  throw failure(world.page, failed(last || { valid: true, message: '', value: '' }), {
+    found: last ? `the value "${excerpt(last.value, 80)}"${last.message ? `, the message "${last.message}"` : ', no validation message'}` : undefined,
+    hint: 'the step reads the browser\'s own validation of the field (type, required, pattern, min, max, length); a message an app writes into the page is page text: use I should see "…".',
+  });
+}
+
+/**
+ * Assert the browser's own validation of a field: `invalid` when the browser
+ * refuses its value (a `type="email"` field holding no @, a `required` field
+ * left empty, a `pattern` it does not match), `valid` otherwise. Its bubble is
+ * not page text, so `I should see` cannot read it. The field is found the way
+ * `I fill in` finds one (label, placeholder, name), and the step waits for the
+ * lookup length of the configuration (`worldParameters.timeouts.lookup`).
+ *
+ * Example #1: Then the field "Email" should be invalid
+ * Example #2: Then the field "Email" should be valid
+ * Example #3: When I fill in "Email" with "not-an-email"
+ *               Then the field "Email" should be invalid
+ * Example #4: And the field "Postal code" should be invalid
+ * Example #5: Then the field "password" should be valid
+ *
+ */
+Then(/^the field "([^"]*)" should be (valid|invalid)$/, async function (field, state) {
+  const wanted = state === 'valid';
+  await checkValidity(this, field, (v) => v.valid === wanted,
+    (v) => (wanted ? `The field "${field}" is invalid, but it should be valid.` : `The field "${field}" is valid, but it should be invalid.`));
+});
+
+/**
+ * Assert the browser's own validation message of a field contains a text.
+ * The message is written by the browser, in its language, so the step looks
+ * for a part of it (letter case aside), not the whole message. The field is
+ * found the way `I fill in` finds one, and the step waits for the lookup
+ * length of the configuration.
+ *
+ * Example #1: Then the field "Email" should have the validation message containing "@"
+ * Example #2: Then the field "Name" should have the validation message containing "fill out"
+ * Example #3: And the field "Age" should have the validation message containing "18"
+ * Example #4: When I fill in "Email" with "alice"
+ *               Then the field "Email" should have the validation message containing "@"
+ * Example #5: Then the field "email" should have the validation message containing "email"
+ *
+ */
+Then('the field {string} should have the validation message containing {string}', async function (field, text) {
+  const wanted = String(text).toLowerCase();
+  await checkValidity(this, field, (v) => v.message.toLowerCase().includes(wanted),
+    (v) => (v.message
+      ? `The validation message of the field "${field}" does not contain "${text}".`
+      : `The field "${field}" has no validation message: the browser takes its value.`));
 });
 
 /**
