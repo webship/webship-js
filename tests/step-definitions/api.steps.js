@@ -568,12 +568,37 @@ Then(/^(?:the )?API response code should be (\d+)$/, function (expectedCode) {
   if (!apiResponse) {
     throw friendly('No API response available. Make sure to send a request first.');
   }
-  
-  const expected = parseInt(expectedCode);
-  const actual = parseInt(apiResponse.status);
-  assert.strictEqual(actual, expected, 
-    `Expected status code ${expected}, but got ${actual}`);
+
+  const expected = parseInt(expectedCode, 10);
+  const actual = parseInt(apiResponse.status, 10);
+  if (actual === expected) return;
+  const body = responseText(apiResponse);
+  throw apiFailure(`Expected status code ${expected}, but got ${actual}.`, {
+    found: body ? `the body ${excerpt(body, 300)}` : 'an empty body',
+    hint: responseCodeHint(this, apiResponse),
+  });
 });
+
+/**
+ * The hint of a response code that is not the one expected: a request that
+ * went to another host than the launch URL's says so first (a suite copied
+ * from another environment that still sends its requests there), then what
+ * the body or the code points at.
+ */
+function responseCodeHint(world, response) {
+  const launch = world && world.parameters && world.parameters.launchUrl;
+  let sentHost = '';
+  let launchHost = '';
+  try { sentHost = new URL(response.config.url).host; } catch { /* not a whole URL */ }
+  try { launchHost = new URL(launch).host; } catch { /* no launch URL */ }
+  if (sentHost && launchHost && sentHost !== launchHost) {
+    return `the request went to ${sentHost}, not to the host of the launch URL (${launchHost}, LAUNCH_URL / worldParameters.launchUrl); check the API base URL of the scenario.`;
+  }
+  if (response.status >= 500) return 'the server failed to answer the request; its body above and the server log say why.';
+  if (response.status === 401 || response.status === 403) return 'the request was refused: check its authentication (the token, the user, the headers of the scenario).';
+  if (response.status === 404) return 'nothing answers at that path: check the path and the API base URL of the scenario.';
+  return 'check the method, the path, the headers and the body of the request; the body of the response above says what the server made of it.';
+}
 
 /**
  * Checks that the body of the last API response contains a text. Letter case
