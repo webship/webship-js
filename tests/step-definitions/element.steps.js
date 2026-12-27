@@ -48,7 +48,8 @@ function around(text, index, length) {
 
 /**
  * Check that the first place `after` appears comes later than the first place
- * `before` appears, in the visible text of the page or of one element.
+ * `before` appears, in the visible text of the page or of one element. Waits
+ * for the lookup length of the configuration for the order to show.
  *
  * @param {Object} world
  * @param {string} after
@@ -67,14 +68,23 @@ async function assertTextAfter(world, after, before, scope) {
         hint: 'the last argument is a CSS selector of the element whose text is read, such as "nav.breadcrumb".',
       });
     }
-    text = await element.innerText();
-  } else {
-    text = await world.page.locator('body').innerText();
   }
+  // The order is waited for: a list reordered by an action (drag and drop,
+  // Move up, a sort) shows its old order for a moment. Read for the lookup
+  // length, then judge the last text read.
+  const reader = scope ? world.page.locator(scope).first() : world.page.locator('body');
+  const inOrder = (value) => {
+    const a = value.indexOf(after);
+    const b = value.indexOf(before);
+    return a !== -1 && b !== -1 && a > b;
+  };
+  const timeout = waitBudget(world, 'lookup');
+  text = (await readUntil(world, () => reader.innerText({ timeout }), (value) => typeof value === 'string' && inOrder(value), timeout)) || '';
   const where = scope ? `in the element "${scope}"` : 'on the page';
   const scopedForm = `the text "${after}" should appear after the text "${before}" in the "<selector>" element`;
   const iAfter = text.indexOf(after);
   const iBefore = text.indexOf(before);
+  if (iAfter > iBefore && iBefore !== -1) return;
   if (iAfter === -1 || iBefore === -1) {
     const missing = [iAfter === -1 ? after : null, iBefore === -1 ? before : null].filter((t) => t !== null);
     throw failure(world.page, `The text ${missing.map((t) => `"${t}"`).join(' and the text ')} ${missing.length > 1 ? 'are' : 'is'} not ${where}.`, {
@@ -97,6 +107,9 @@ async function assertTextAfter(world, after, before, scope) {
  * The first place each text appears on the whole page is compared, so a text
  * that a menu or a header also holds is found there first. To compare two
  * texts inside one part of the page, add `in the "<selector>" element`.
+ * The step waits for the lookup length of the configuration
+ * (`worldParameters.timeouts.lookup`) for the order to show, so a list that an
+ * action reorders is read once it shows its new order.
  *
  * Example #1: Then the text "Sign in" should appear after the text "Welcome"
  * Example #2: Then the text "Total" should appear after the text "Subtotal"

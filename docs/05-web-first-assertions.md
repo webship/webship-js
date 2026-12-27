@@ -60,6 +60,8 @@ Then "<sel>" should have value "alice@example.com"
 
 For a text anywhere on the page, `I should see "text"` and `I should not see "text"` wait up to 5 seconds and `eventually I should see "text" within N seconds` longer. They ignore letter case and count the text of hidden elements, unlike `should have text` and `should contain text`, which match the letter case of the one element they read. See [Then I should see](step-definitions/then-i-should-see.md).
 
+`the text "A" should appear after the text "B"` (and its `in the "<selector>" element` form) waits up to the lookup length too, for the order to show: a list that an action reorders (drag and drop, Move up, a sort) is read once it shows its new order, with no wait step before it.
+
 ## Attributes / classes
 
 ```gherkin
