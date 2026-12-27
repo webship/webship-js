@@ -40,6 +40,8 @@ This is a topical reference. For per-step examples, see the JSDoc comment above 
 | `When I check the checkbox "#agree"` | By CSS selector, label, name, id or value |
 | `When I uncheck the checkbox "#agree"` | By CSS selector, label, name, id or value |
 | `When I choose the radio button "#radio"` | By CSS selector, label, id or value |
+| `Then the field "Email" should be invalid` / `should be valid` | The browser's own validation of the field (`type`, `required`, `pattern`, `min`, `max`, length), found like `I fill in` finds it; waits up to 5 s |
+| `Then the field "Email" should have the validation message containing "@"` | A part of the browser's validation message (its bubble is not page text; the wording follows the browser's language) |
 
 ## Waits — see [BBR](02-bbr-smart-waits.md)
 
@@ -513,6 +515,8 @@ This index lists every public step grouped by source file, with one Gherkin exam
 - *the field {string} should have {string} state*  ·  Example: `Then the field "username" should have "enabled" state`  ·  States: `enabled`, `disabled`, `editable`, `read-only` (or `readonly`); any other word fails the step
 - *the field {string} should be required*  ·  Example: `Then the field "username" should be required`
 - *the field {string} should not be required*  ·  Example: `Then the field "bio" should not be required`
+- *^the field "([^"]*)" should be (valid|invalid)$*  ·  Example: `Then the field "Email" should be invalid`
+- *the field {string} should have the validation message containing {string}*  ·  Example: `Then the field "Email" should have the validation message containing "@"`
 - *^(I |we )*fill in the multi-value field "([^"]*)" with the following values:$*  ·  Example: `When I fill in the multi-value field "tags" with the following values:`  ·  The field: the name of its inputs (`tags[]`, `tags[0]`, `tags[0][value]`), the legend of its fieldset, or its label; fewer inputs than values fails before anything is filled
 - *^(I |we )*fill in the color field "([^"]*)" with the value "([^"]*)"$*  ·  Example: `When I fill in the color field "favorite" with the value "#ff0000"`
 - *the color field {string} should have the value {string}*  ·  Example: `Then the color field "favorite" should have the value "#ff0000"`

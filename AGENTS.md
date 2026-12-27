@@ -110,7 +110,7 @@ step definitions. Critical takeaways:
 
 ## Source map
 
-Step definitions: `tests/step-definitions/` — 437 steps across 36
+Step definitions: `tests/step-definitions/` — 439 steps across 36
 `*.steps.js` files, all auto-loaded. The `webship.js` file there is the
 single canonical entry point — World, hooks, init script, and shared
 helpers (`smartSettle`, `waitForPageLoad`, `buildSelector`, `gotoUrl`,
