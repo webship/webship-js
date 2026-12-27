@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Only the open modal is read | Webship-js</title>
+</head>
+<body>
+  <h1>People</h1>
+  <!-- One closed dialog per row, kept in the page the way a component
+       library renders them. -->
+  <table>
+    <tr><td>John Smith</td><td><button type="button" onclick="document.getElementById('delete-john').showModal()">Delete John</button></td></tr>
+    <tr><td>Jane Doe</td><td><button type="button" onclick="openJane()">Delete Jane</button></td></tr>
+  </table>
+  <dialog id="delete-john">
+    <h2>Delete John Smith</h2>
+    <p>john@example.com will lose access.</p>
+    <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+  </dialog>
+  <dialog id="delete-jane">
+    <h2>Delete Jane Doe</h2>
+    <p id="jane-body">Loading…</p>
+    <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
+  </dialog>
+  <script>
+    // The dialog opens at once; its text comes a moment later, as from a server.
+    function openJane() {
+      document.getElementById('delete-jane').showModal();
+      setTimeout(function () {
+        document.getElementById('jane-body').textContent = 'jane@example.com will lose access.';
+      }, 700);
+    }
+  </script>
+</body>
+</html>
