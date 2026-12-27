@@ -24,10 +24,47 @@ const {
   isTimeout,
   waitBudget,
   seconds,
+  readUntil,
+  excerpt,
 } = require('./webship');
 
 // The controls a modal is acted on through by their text.
 const MODAL_CONTROLS = 'button, a, [role="button"], input[type="button"], input[type="submit"], .btn';
+
+// The modals a person sees: a page that keeps closed dialogs in its markup
+// (several <dialog> elements, one per row) holds their text too.
+function openModals(world) {
+  return getModalLocator(world.page, world).filter({ visible: true });
+}
+
+// The text of the open modals, for a failure; '' when none is open.
+async function openModalText(world) {
+  try {
+    const texts = await openModals(world).allInnerTexts();
+    return texts.join(' | ');
+  } catch {
+    return '';
+  }
+}
+
+// Wait for a check of the open modals to hold, for the lookup length of the
+// configuration, then fail through failure() with the open modal's text, or
+// "No modal is open" when the positive form found none.
+async function checkOpenModal(world, read, wanted, messages) {
+  const timeout = waitBudget(world, 'lookup');
+  const last = await readUntil(world, read, (v) => v === wanted, timeout);
+  if (last === wanted) return;
+  const shown = await openModalText(world);
+  if (wanted && !shown) {
+    throw failure(world.page, `No modal is open: none was visible after ${seconds(timeout)}.`, {
+      hint: `the step wanted ${messages.want}. Open the modal first; closed dialogs in the page are not read. Modals are found with "${getModalSelector(world)}"; register a "modal" CSS selector for other markup.`,
+    });
+  }
+  throw failure(world.page, messages.failed, {
+    found: `the open modal reads: ${excerpt(shown, 300)}`,
+    hint: messages.hint,
+  });
+}
 
 /**
  * The modal that is open, waiting for one up to the lookup length
@@ -103,6 +140,8 @@ Then(/^(I |we )*should( not)* see (a |the )*modal( dialog)*$/, async function (p
 
 /**
  * Assert that a modal dialog with a given title is visible or not visible.
+ * Only an open modal counts, and the step waits for the lookup length of the
+ * configuration for it to show, or to close.
  *
  * Example #1: Then I should see a modal with title "Confirm Action"
  * Example #2: Then I should see the modal with title "Welcome"
@@ -112,15 +151,18 @@ Then(/^(I |we )*should( not)* see (a |the )*modal( dialog)*$/, async function (p
  *
  */
 Then(/^(I |we )*should( not)* see (a |the )*modal with title "([^"]*)?"$/, async function (pronounCase, notCase, aTheCase, title) {
-  const modal = getModalLocator(this.page, this);
-  const byHeading = modal.locator('.modal-title, .dialog-title, h1, h2, h3').filter({ hasText: title });
-  const byAttr = modal.locator(`[title*="${title}"], [aria-label*="${title}"]`);
-  const found = await byHeading.count() > 0 || await byAttr.count() > 0;
-  if (notCase) {
-    assert.ok(!found, `Modal with title "${title}" is visible, but it should not be.`);
-  } else {
-    assert.ok(found, `Modal with title "${title}" is not visible or not found.`);
-  }
+  const modals = openModals(this);
+  const titled = modals.locator('.modal-title, .dialog-title, h1, h2, h3').filter({ hasText: title })
+    .or(modals.locator(`[title*="${title}"], [aria-label*="${title}"]`))
+    .or(modals.and(this.page.locator(`[title*="${title}"], [aria-label*="${title}"]`)));
+  await checkOpenModal(this, async () => await titled.count() > 0, !notCase, notCase ? {
+    failed: `A modal with title "${title}" is open, but it should not be.`,
+    hint: 'the step waited the lookup length for it to close; close it first, or check what opened it.',
+  } : {
+    want: `a modal with title "${title}"`,
+    failed: `The open modal has no title "${title}".`,
+    hint: 'the title is read from the open modal\'s heading (.modal-title, .dialog-title, h1-h3), its title or its aria-label.',
+  });
 });
 
 /**
@@ -150,7 +192,10 @@ Then(/^(I |we )*should( not)* see (a |the )*"([^"]*)?" modal$/, async function (
 // ---------------------------------------------------------------------------
 
 /**
- * Assert that a modal contains or does not contain specific text.
+ * Assert that the open modal contains or does not contain specific text.
+ * Only a visible modal is read (closed dialogs kept in the page are not), and
+ * the step waits for the lookup length of the configuration
+ * (`worldParameters.timeouts.lookup`) for the text to show, or to go.
  *
  * Example #1: Then I should see "Are you sure?" in the modal
  * Example #2: Then I should see "Delete this item" in the modal
@@ -160,12 +205,15 @@ Then(/^(I |we )*should( not)* see (a |the )*"([^"]*)?" modal$/, async function (
  *
  */
 Then(/^(I |we )*should( not)* see "([^"]*)?" in( the)* modal( dialog)*$/, async function (pronounCase, notCase, expectedText, theCase, dialogCase) {
-  const found = await getModalLocator(this.page, this).filter({ hasText: expectedText }).count() > 0;
-  if (notCase) {
-    assert.ok(!found, `Found "${expectedText}" in modal, but it should not be there.`);
-  } else {
-    assert.ok(found, `Could not find "${expectedText}" in modal.`);
-  }
+  const holding = openModals(this).filter({ hasText: expectedText });
+  await checkOpenModal(this, async () => await holding.count() > 0, !notCase, notCase ? {
+    failed: `Found "${expectedText}" in the open modal, but it should not be there.`,
+    hint: 'the step waited the lookup length for the text to go from the open modal.',
+  } : {
+    want: `to see "${expectedText}" in it`,
+    failed: `Could not find "${expectedText}" in the open modal.`,
+    hint: 'only the open modal is read, letter case left out; a text that shows after an action is there once that action is done.',
+  });
 });
 
 /**
@@ -187,14 +235,18 @@ Then(/^(I |we )*should( not)* see "([^"]*)?" in( the)* modal( dialog)*$/, async 
  *
  */
 Then('the modal should contain {string}', async function (text) {
-  const inner = await getModalLocator(this.page, this).first().innerText();
-  assert.ok(inner.indexOf(text) !== -1, `Modal does not contain "${text}". Got: ${inner}`);
+  await checkOpenModal(this, async () => (await openModalText(this)).indexOf(text) !== -1, true, {
+    want: `to find "${text}" in it`,
+    failed: `The open modal does not contain "${text}".`,
+    hint: 'only the open modal is read, letter case included.',
+  });
 });
 
 /**
  * Assert that the modal does NOT contain the given text.
  *
- * Passes when no modal exists OR when the modal exists but lacks the text.
+ * Passes when no modal is open OR when the open modal lacks the text; waits
+ * for the lookup length for the text to go.
  *
  * Example #1: Then the modal should not contain "Goodbye"
  * Example #2: Then the modal should not contain "Error"
@@ -206,11 +258,10 @@ Then('the modal should contain {string}', async function (text) {
  *
  */
 Then('the modal should not contain {string}', async function (text) {
-  const loc = getModalLocator(this.page, this);
-  const count = await loc.count();
-  if (count === 0) return;
-  const inner = await loc.first().innerText();
-  assert.ok(inner.indexOf(text) === -1, `Modal should not contain "${text}".`);
+  await checkOpenModal(this, async () => (await openModalText(this)).indexOf(text) !== -1, false, {
+    failed: `The open modal contains "${text}", but it should not.`,
+    hint: 'the step waited the lookup length for the text to go from the open modal.',
+  });
 });
 
 // ---------------------------------------------------------------------------
