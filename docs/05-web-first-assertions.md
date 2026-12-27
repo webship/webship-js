@@ -77,9 +77,12 @@ When I click the "Profile" link
 When I click the "Notifications" tab
 Then the "Save changes" button should be visible
 Then the "Privacy" tab should be visible within 3 seconds
+Then the "Next" link should not be visible
 ```
 
 Supported roles: `button`, `link`, `tab`, `menuitem`, `checkbox`, `radio`, `option`.
+
+The visibility check matches the accessible name whole, letter case included: `the "Next" link should be visible` is not passed by a "Next steps" link, and its failure lists the visible links whose name holds "Next". It passes when any element of that role and name is visible, so a hidden copy in a collapsed menu does not fail it. The `not` form passes when none is visible (a "Next" that is grey text on the last page, a "Delete" button a reader does not get).
 
 ## Why prefer web-first
 

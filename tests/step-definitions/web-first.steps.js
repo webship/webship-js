@@ -323,21 +323,54 @@ When(/^(I |we )*click the "([^"]*)" (button|link|tab|menuitem|checkbox|radio|opt
 });
 
 /**
- * Assert a role-addressed element is visible (auto-retry).
+ * Assert a role-addressed element is visible, or not (auto-retry).
+ *
+ * The name is the element's accessible name, matched whole (letter case and
+ * all): `the "Next" link` is not passed by a "Next steps" link. The positive
+ * form passes when any element of that role and name is visible, so a hidden
+ * copy (a collapsed menu's) does not fail it; the `not` form passes when none
+ * is visible, missing ones included. Waits for the lookup length of the
+ * configuration (`worldParameters.timeouts.lookup`), or the time given.
  *
  * Example #1: Then the "Save changes" button should be visible
  * Example #2: Then the "Profile" link should be visible within 5 seconds
  * Example #3: And the "Privacy" tab should be visible
  * Example #4: Then the "I agree" checkbox should be visible
  * Example #5: Then the "Premium" radio should be visible
- *
+ * Example #6: Then the "Next" link should not be visible
+ * Example #7: And the "Delete" button should not be visible within 3 seconds
+ * Example #8: Then the "Billing" tab should not be visible
  */
-Then(/^the "([^"]*)" (button|link|tab|menuitem|checkbox|radio|option) should be visible(?: within (\d+) seconds?)?$/, OWN_LENGTH, async function (name, role, sec) {
-  const loc = this.page.getByRole(role, { name }).first();
-  await poll(
-    () => loc.isVisible(),
-    (v) => v === true,
-    parseTimeout(sec, this),
-    `Expected ${role} "${name}" to be visible`
-  );
+Then(/^the "([^"]*)" (button|link|tab|menuitem|checkbox|radio|option) should (not )?be visible(?: within (\d+) seconds?)?$/, OWN_LENGTH, async function (name, role, not, sec) {
+  const page = this.page;
+  const named = page.getByRole(role, { name, exact: true });
+  const count = () => named.filter({ visible: true }).count();
+  const shown = await readUntil(this, count, (n) => (not ? n === 0 : n > 0), parseTimeout(sec, this));
+  if (typeof shown === 'number' && (not ? shown === 0 : shown > 0)) return;
+  if (not) {
+    throw failure(page, `The ${role} "${name}" is visible, but it should not be.`, {
+      found: shown === 1 ? `one visible ${role} named "${name}"` : `${shown} visible ${role}s named "${name}"`,
+      hint: `the step waited ${sec ? `${sec} seconds` : 'the lookup length'} for it to go; a ${role} that goes after an action is gone once that action is done.`,
+    });
+  }
+  const hidden = await page.getByRole(role, { name, exact: true, includeHidden: true }).count();
+  const similar = await visibleNames(page.getByRole(role, { name }).filter({ visible: true }));
+  throw failure(page, `No visible ${role} is named "${name}".`, {
+    found: [
+      hidden ? `${hidden === 1 ? `a ${role}` : `${hidden} ${role}s`} named "${name}", hidden` : '',
+      similar.length ? `visible ${role}s whose name holds it: ${similar.map((n) => `"${n}"`).join(', ')}` : `no visible ${role} whose name holds "${name}"`,
+    ].filter(Boolean).join('; '),
+    hint: 'the name is matched whole, letter case included; a hidden one shows once what holds it (a menu, a tab) is opened.',
+  });
 });
+
+// The names of the elements a locator matches, as a person reads them: the
+// aria-label, else the text. Read only, for a failure.
+async function visibleNames(loc) {
+  try {
+    return await loc.evaluateAll((nodes) => nodes.slice(0, 5).map((node) =>
+      (node.getAttribute('aria-label') || node.innerText || node.value || '').replace(/\s+/g, ' ').trim()));
+  } catch {
+    return [];
+  }
+}

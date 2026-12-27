@@ -100,6 +100,7 @@ The three read the page the same way: letter case ignored, white space collapsed
 "selector" should have class "..."
 I click the "Text" button|link|tab|menuitem|checkbox|radio|option
 the "Text" button should be visible
+the "Text" link should not be visible
 ```
 
 ## Cookies / response / metatag
@@ -816,7 +817,7 @@ Local and session storage belong to the site of the page, so their steps need a 
 - *^"([^"]*)" should have attribute "([^"]*)" with value "([^"]*)"(?: within (\d+) seconds?)?$*  ·  Example: `Then "#tab-1" should have attribute "aria-selected" with value "true"`
 - *^"([^"]*)" should have class "([^"]*)"(?: within (\d+) seconds?)?$*  ·  Example: `Then "#tab-1" should have class "is-active"`
 - *^(I |we )*click the "([^"]*)" (button|link|tab|menuitem|checkbox|radio|option)$*  ·  Example: `When I click the "Sign in" button`
-- *^the "([^"]*)" (button|link|tab|menuitem|checkbox|radio|option) should be visible(?: within (\d+) seconds?)?$*  ·  Example: `Then the "Save changes" button should be visible`
+- *^the "([^"]*)" (button|link|tab|menuitem|checkbox|radio|option) should (not )?be visible(?: within (\d+) seconds?)?$*  ·  Example: `Then the "Save changes" button should be visible`
 
 ### xml.steps.js
 

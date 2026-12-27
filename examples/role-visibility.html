@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Role elements a person sees | Webship-js</title>
+  <style>.closed { display: none; }</style>
+</head>
+<body>
+  <!-- A collapsed menu repeats a link before the one a person sees. -->
+  <ul class="closed"><li><a href="#menu-products">Products</a></li></ul>
+  <main>
+    <h1>Role elements a person sees</h1>
+    <a href="#products">Products</a>
+    <a href="#next-steps">Next steps</a>
+    <a href="#nextcloud">Nextcloud</a>
+    <!-- The last page of a list: "Next" is grey text, not a link. -->
+    <nav aria-label="Pages"><a href="#page-1">Previous</a> <span class="disabled">Next</span></nav>
+    <button type="button" onclick="this.remove()">Dismiss</button>
+    <button type="button" class="closed">Delete</button>
+    <div role="tablist"><div role="tab" tabindex="0">Billing</div></div>
+    <p id="later"></p>
+  </main>
+  <script>
+    // A button that shows a moment after the page loads.
+    setTimeout(function () {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Load more';
+      document.getElementById('later').appendChild(b);
+    }, 600);
+  </script>
+</body>
+</html>
