@@ -323,7 +323,7 @@ Some pairs look similar but cover different domains. NEVER merge:
 
 ## 5. File organisation
 
-436 built-in steps across 36 step files. Cucumber auto-loads every
+437 built-in steps across 36 step files. Cucumber auto-loads every
 `*.steps.js` in `tests/step-definitions/`.
 
 ```
@@ -331,7 +331,7 @@ tests/step-definitions/
 ├── webship.js              # World, hooks, init script, shared helpers — see §2.2. Not a steps file.
 ├── a11y.steps.js           (30)  # axe-core WCAG audits + POUR hygiene probes (axe loaded lazily)
 ├── action.steps.js          (7)  # press / click / follow / attach file (actOrExplain lives here)
-├── api.steps.js            (24)  # REST long form — base URL, headers, query, body, JSON Pointer
+├── api.steps.js            (25)  # REST long form — base URL, headers, query, body, JSON Pointer
 ├── assertion.steps.js      (16)  # see / not see, in row, in element, response, count, broken images
 ├── auth.steps.js            (3)  # storageState save / restore / clear
 ├── clock.steps.js           (7)  # page.clock — install / advance / pause / set

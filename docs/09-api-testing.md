@@ -54,11 +54,15 @@ Then the API response code should be 200
  And the JSON property "user.name" should be "Alice"
  And the JSON response should have property "user.id"
  And the JSON response should not have property "password"
+ And the JSON property "user.email" should have a value
+ And the JSON property "user.deletedAt" should not have a value
 ```
 
 A response code that is not the one expected fails with the request that was answered (its method and whole URL), the start of the body the server sent and a hint; a request that went to another host than the launch URL's says so, the usual sign of a suite still pointed at another environment.
 
 The JSON property steps name a property by a dot path (`user.name`, `orders.0.status`, `orders[0].status`) or by a JSON Pointer (`/user/name`, `/orders/0/status`), the form the YAML steps take. When a part of the path is missing, the failure says which one and where the path stopped.
+
+`the JSON response should have property "…"` checks that the key is there, so it passes on `null`. `the JSON property "…" should have a value` checks that it holds one: it fails on a missing key, `null`, `""`, `[]` and `{}`, while `false` and `0` are values. Its `not` form passes on a missing key or one of those empty values. After a PATCH it tells a field that was kept from one the update emptied.
 
 `the API response should contain "…"` and `the API response should not contain "…"` read the body of the response the same way: the text is looked for anywhere in it, letter case ignored, after the placeholders set with `I set placeholder` are replaced. A text one of them finds, the other refuses. A failure names the request the response answers.
 
