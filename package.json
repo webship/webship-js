@@ -4,8 +4,8 @@
   "description": "Webship JS automated functional testing.",
   "main": "index.js",
   "bin": {
-    "init-webship-js": "./bin/init-webship.js",
-    "generate-reports": "./bin/generate-reports.js"
+    "init-webship-js": "bin/init-webship.js",
+    "generate-reports": "bin/generate-reports.js"
   },
   "directories": {
     "test": "test"
