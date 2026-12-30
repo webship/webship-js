@@ -6,7 +6,41 @@
 
 const { Given, When, Then } = require('@cucumber/cucumber');
 const assert = require('assert');
-const { gotoUrl, resolveUrl, waitForPageLoad, smartSettle, failure, waitBudget, readUntil } = require('./webship');
+const { gotoUrl, resolveUrl, waitForPageLoad, smartSettle, failure, waitBudget, readUntil, isTimeout, seconds } = require('./webship');
+
+/**
+ * Wait for the page a navigation step opened to have its body, for the page
+ * length (`waitBudget(world, 'page')`, 30 s by default). The settle of a
+ * navigation (`minWaitTime.page`) is a pacing value, not a wait for the page:
+ * a short one there must not stop the step with a raw timeout.
+ *
+ * @param {WebshipWorld} world
+ * @param {string} url - The address the step opened, for the failure.
+ * @returns {Promise<void>}
+ */
+async function waitForBody(world, url) {
+  const timeout = waitBudget(world, 'page');
+  try {
+    await world.page.waitForSelector('body', { state: 'attached', timeout });
+  } catch (e) {
+    if (!isTimeout(e)) throw e;
+    throw failure(world.page, `The page "${url}" showed no content after ${seconds(timeout)}.`, {
+      hint: 'the page did not finish loading. Check that it answers in a browser; for a slow site raise worldParameters.timeouts.page (WEBSHIP_WAIT_PAGE).',
+    });
+  }
+}
+
+/**
+ * The settle of a navigation step: `minWaitTime.page` (3 s by default), or
+ * the step length when it is set to 0.
+ *
+ * @param {WebshipWorld} world
+ * @returns {number} ms
+ */
+function navigationSettle(world) {
+  const page = Number(world.minWaitTime && world.minWaitTime.page);
+  return page > 0 ? page : waitBudget(world, 'step');
+}
 
 // ---------------------------------------------------------------------------
 // Sessions / visits
@@ -27,7 +61,8 @@ const { gotoUrl, resolveUrl, waitForPageLoad, smartSettle, failure, waitBudget, 
 Given(/^(I am |we are )?an anonymous user$/, async function (pronounCase) {
   await this.context.clearCookies();
   await gotoUrl(this.page, this.launchUrl);
-  await waitForPageLoad(this.page, this.minWaitTime.page || 3000);
+  await waitForBody(this, this.launchUrl);
+  await waitForPageLoad(this.page, navigationSettle(this));
 });
 
 /**
@@ -46,10 +81,9 @@ Given(/^(I am |we are )?an anonymous user$/, async function (pronounCase) {
  *
  */
 Given(/^(I am |we are )?on( the)* (homepage|frontpage)$/, async function (pronounCase, theCase, pageCase) {
-  const defaultTime = this.minWaitTime.page || 3000;
   await gotoUrl(this.page, this.launchUrl);
-  await this.page.waitForSelector('body', { state: 'attached', timeout: defaultTime });
-  await waitForPageLoad(this.page, defaultTime);
+  await waitForBody(this, this.launchUrl);
+  await waitForPageLoad(this.page, navigationSettle(this));
   rememberHomepageShown(this);
 });
 
@@ -67,8 +101,9 @@ Given(/^(I am |we are )?on( the)* (homepage|frontpage)$/, async function (pronou
  *
  */
 Given(/^(I am |we are )*on( the)* "([^"]*)?"( page)*$/, async function (pronounCase, theCase, url, pageCase) {
-  await gotoUrl(this.page, resolveUrl(this.launchUrl, url));
-  await this.page.waitForSelector('body', { state: 'attached', timeout: waitBudget(this, 'step') });
+  const address = resolveUrl(this.launchUrl, url);
+  await gotoUrl(this.page, address);
+  await waitForBody(this, address);
   await waitForPageLoad(this.page, waitBudget(this, 'step'));
 });
 
@@ -86,10 +121,9 @@ Given(/^(I am |we are )*on( the)* "([^"]*)?"( page)*$/, async function (pronounC
  *
  */
 When(/^(I go |I navigate |we go |we navigate |navigating )?to( the)* (homepage|frontpage)$/, async function (pronounCase, theCase, pageCase) {
-  const defaultTime = this.minWaitTime.page || 3000;
   await gotoUrl(this.page, this.launchUrl);
-  await this.page.waitForSelector('body', { state: 'attached', timeout: defaultTime });
-  await waitForPageLoad(this.page, defaultTime);
+  await waitForBody(this, this.launchUrl);
+  await waitForPageLoad(this.page, navigationSettle(this));
   rememberHomepageShown(this);
 });
 
@@ -107,10 +141,10 @@ When(/^(I go |I navigate |we go |we navigate |navigating )?to( the)* (homepage|f
  *
  */
 When(/^(I go |I navigate |we go |we navigate |navigating )?to "([^"]*)?"$/, async function (pronounCase, url) {
-  const defaultTime = this.minWaitTime.page || 3000;
-  await gotoUrl(this.page, resolveUrl(this.launchUrl, url));
-  await this.page.waitForSelector('body', { state: 'attached', timeout: defaultTime });
-  await waitForPageLoad(this.page, defaultTime);
+  const address = resolveUrl(this.launchUrl, url);
+  await gotoUrl(this.page, address);
+  await waitForBody(this, address);
+  await waitForPageLoad(this.page, navigationSettle(this));
 });
 
 // ---------------------------------------------------------------------------
