@@ -11,7 +11,7 @@ When (I|we)* select "([^"]*)?" from "([^"]*)?"
 
 "This step definition acts as a command to select an option from a dropdown list." The mechanism identifies a select element by its associated label, then selects the matching option based on its displayed text.
 
-The select list is named by the exact text of its label (one word or several), else by its name, else by its id; a name that starts with `#`, `.` or `[` is a CSS selector. The option is named by its text, else by its value. When no select list is found within 5 seconds, or the list has no such option, the step fails at once and lists the options the list has.
+The select list is named by the exact text of its label (one word or several; a label that wraps the list, `<label>Pickup day <select>…</select></label>`, counts), else by its name, else by its id; a name that starts with `#`, `.` or `[` is a CSS selector. The option is named by its text, else by its value; a selection by the value prints a note with the text a person reads (`[webship-js] Selected "124" from "Country" by its value; a person reads "Canada".`). The step waits up to the lookup length (`worldParameters.timeouts.lookup`, 5 seconds by default) for the list and for the option (a list a request fills in); when either is not there, the step fails and lists the options the list has.
 
 ## Example
 
