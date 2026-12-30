@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>An address that changes a moment later</title>
+</head>
+<body>
+  <h1>Checkout</h1>
+  <!-- The app changes the address 2.5 seconds after the press, without a page load:
+       later than the settle after a step. -->
+  <button type="button" id="next">Go to step two</button>
+  <script>
+    document.getElementById('next').addEventListener('click', function () {
+      setTimeout(function () { history.pushState({}, '', '/checkout/step-2?lang=en'); }, 2500);
+    });
+  </script>
+</body>
+</html>
