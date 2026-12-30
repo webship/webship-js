@@ -30,6 +30,74 @@ When(/^(I |we )*fill in "([^"]*)?" with "([^"]*)?"$/, async function (pronounCas
 });
 
 /**
+ * The form a step names, the way a person names it: a form whose accessible
+ * name is the text (`aria-label`, `aria-labelledby`), a form or a fieldset
+ * whose heading or legend says it, a form whose button says it, or a form
+ * that comes right after a heading that says it. Waits for one of them to be
+ * visible for `timeout` ms; null when none is.
+ *
+ * @param {import('playwright').Page} page
+ * @param {string} name
+ * @param {number} timeout - ms.
+ * @returns {Promise<import('playwright').Locator|null>}
+ */
+async function namedForm(page, name, timeout) {
+  const exact = new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}\\s*$`);
+  const headings = 'legend, h1, h2, h3, h4, h5, h6, [role="heading"]';
+  const groups = [
+    page.getByRole('form', { name, exact: true }),
+    page.locator('form, fieldset').filter({ has: page.locator(headings).filter({ hasText: exact }) }),
+    page.locator('form').filter({ has: page.getByRole('button', { name, exact: true }) }),
+  ];
+  if (!/["\\]/.test(name)) {
+    groups.push(page.locator(`xpath=//*[self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6][normalize-space(.)="${name.replace(/\s+/g, ' ').trim()}"]/following-sibling::form[1]`));
+  }
+  try {
+    await groups.reduce((any, group) => any.or(group)).filter({ visible: true }).first().waitFor({ state: 'visible', timeout });
+  } catch (e) {
+    if (!isTimeout(e)) throw e;
+    return null;
+  }
+  for (const group of groups) {
+    const visible = group.filter({ visible: true });
+    if (await visible.count() > 0) return visible.first();
+  }
+  return null;
+}
+
+/**
+ * Fill a field inside one form, for a page with two forms that use the same
+ * labels (a sign-in form and a sign-up form side by side). The form is named
+ * by its accessible name, its heading or legend, the text of its button, or
+ * a heading right before it; the field inside it as `I fill in` finds one
+ * (its label, its placeholder, its name). An empty value ("") empties the
+ * field. Both wait up to the lookup length (`worldParameters.timeouts.lookup`).
+ *
+ * Example #1: When I fill in "Email address" with "jane@example.com" in the "Register" form
+ * Example #2: When I fill in "Password" with "s3cret-pass" in the "Log In" form
+ * Example #3: And we fill in "Email address" with "sam@example.com" in the "Log In" form
+ * Example #4: When I fill in "Confirm password" with "s3cret-pass" in the "Register" form
+ * Example #5: And I fill in "Search" with "bread" in "Search the shop" form
+ *
+ */
+When(/^(I |we )*fill in "([^"]*)?" with "([^"]*)?" in( the)* "([^"]*)?" form$/, async function (pronounCase, field, value, theCase, formName) {
+  const timeout = waitBudget(this, 'lookup');
+  const form = await namedForm(this.page, formName, timeout);
+  if (!form) {
+    const shown = await this.page.locator('form').filter({ visible: true }).evaluateAll((forms) => forms.map((f) => {
+      const named = f.getAttribute('aria-label') || (f.querySelector('legend, h1, h2, h3, h4, h5, h6') || {}).textContent ||
+        (f.querySelector('button, input[type="submit"]') || {}).textContent || (f.querySelector('input[type="submit"]') || {}).value || '';
+      return String(named).replace(/\s+/g, ' ').trim();
+    })).catch(() => []);
+    throw failure(this.page, `Could not fill in "${field}": no visible form is named "${formName}".`, {
+      found: shown.length ? `the forms on the page: ${shown.map((n) => (n ? `"${n}"` : 'a form with no name')).join(', ')}` : 'no visible form on the page',
+      hint: `the step waited ${seconds(timeout)} for a form whose accessible name, heading, legend or button is exactly "${formName}", or a form right after a heading of that text; letter case counts.`,
+    });
+  }
+  await fillField(this.page, field, value, this, { within: form, where: ` in the "${formName}" form` });
+});
+
+/**
  * Fill an input field located by its attribute. An empty value ("") empties
  * the field.
  *

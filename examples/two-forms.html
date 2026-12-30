@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Two forms with the same labels</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    label { display: block; margin-top: 12px; }
+    form { border: 1px solid #ccc; padding: 12px; margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <h1>Sign in or register</h1>
+
+  <!-- The sign-in form: its heading is inside it. -->
+  <form id="login">
+    <h2>Log In</h2>
+    <label for="login-email">Email address</label>
+    <input id="login-email" name="login-username" type="email">
+    <label for="login-password">Password</label>
+    <input id="login-password" name="login-password" type="password">
+    <button type="submit">Log In</button>
+  </form>
+
+  <!-- The sign-up form: the same labels, a legend. -->
+  <form id="register">
+    <fieldset>
+      <legend>Register</legend>
+      <label for="register-email">Email address</label>
+      <input id="register-email" name="registration-email" type="email">
+      <label for="register-password">Password</label>
+      <input id="register-password" name="registration-password1" type="password">
+    </fieldset>
+    <button type="submit">Create my account</button>
+  </form>
+
+  <!-- A form named by its aria-label. -->
+  <form id="newsletter" aria-label="Newsletter">
+    <label for="newsletter-email">Email address</label>
+    <input id="newsletter-email" name="email" type="email">
+    <button type="submit">Subscribe</button>
+  </form>
+
+  <!-- A form named by the heading right before it. -->
+  <h3>Search the shop</h3>
+  <form id="search">
+    <input id="search-q" name="q" type="search" placeholder="Search">
+  </form>
+</body>
+</html>

@@ -323,7 +323,7 @@ Some pairs look similar but cover different domains. NEVER merge:
 
 ## 5. File organisation
 
-439 built-in steps across 36 step files. Cucumber auto-loads every
+440 built-in steps across 36 step files. Cucumber auto-loads every
 `*.steps.js` in `tests/step-definitions/`.
 
 ```
@@ -341,7 +341,7 @@ tests/step-definitions/
 ├── element.steps.js        (20)  # focus / scroll-to / dispatch / count / position
 ├── field.steps.js          (37)  # field, checkbox, radio, select-list state assertions
 ├── file-download.steps.js   (8)  # download capture + filename / mime / path assertions
-├── form.steps.js           (13)  # fill / select / additionally select / check / uncheck / radio
+├── form.steps.js           (14)  # fill / select / additionally select / check / uncheck / radio
 ├── iframe.steps.js         (10)  # frameLocator switch + frame-scoped interactions
 ├── input.steps.js           (9)  # hover / drag / dbl-click / right-click / tap / viewport size
 ├── javascript.steps.js      (5)  # JS error tracking + assertion (warn / fail / off) + clear

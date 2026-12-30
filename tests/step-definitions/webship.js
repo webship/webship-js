@@ -562,14 +562,19 @@ async function oneVisible(loc) {
  * @param {string} field - Label / placeholder / name.
  * @param {string} value - Value to type; null or undefined fills an empty value.
  * @param {WebshipWorld} [world] - The World of the step, to tell a name of the selector registry.
+ * @param {Object} [options]
+ * @param {import('playwright').Locator} [options.within] - Look only inside this element (a form, a dialog).
+ * @param {string} [options.where] - How the step named that element, for the failure (` in the "Register" form`).
  * @returns {Promise<void>}
  */
-async function fillField(page, field, value, world) {
+async function fillField(page, field, value, world, options) {
   // An empty value in a step ("") reaches the definition as null: it means "".
   value = value === undefined || value === null ? '' : String(value);
-  const byLabel = page.getByLabel(field, { exact: true });
-  const byPlaceholder = page.getByPlaceholder(field, { exact: true });
-  const byName = page.locator(`[name="${field}"]`);
+  const root = (options && options.within) || page;
+  const where = (options && options.where) || '';
+  const byLabel = root.getByLabel(field, { exact: true });
+  const byPlaceholder = root.getByPlaceholder(field, { exact: true });
+  const byName = root.locator(`[name="${field}"]`);
   // Wait for the first of the three to be on the page; the order below still
   // decides which one is filled.
   const timeout = waitBudget(world, 'lookup');
@@ -591,7 +596,7 @@ async function fillField(page, field, value, world) {
     await fillLocator(page, (await visible.count() > 0 ? visible : byName).first(), value, field, world);
     return;
   }
-  throw failure(page, `Could not find a field for "${field}" after ${seconds(timeout)}.`, {
+  throw failure(page, `Could not find a field for "${field}"${where} after ${seconds(timeout)}.`, {
     hint: registeredNameHint(world, field, { withSelector: (selector) => `I fill in the field "${selector}" with "${value}"` }) ||
       `the step looks for a field whose label, placeholder or name is exactly "${field}", letter case included. For an id, a class or another attribute, use: I fill in "${field}" with "${value}" by attr`,
   });
