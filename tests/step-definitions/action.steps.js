@@ -4,7 +4,7 @@
 // press, click (text / attr / row / link follow), and file attach.
 
 const { When } = require('@cucumber/cucumber');
-const { buildSelector, clickLocator, failure, friendly, resolveAssetFile, registeredNameHint, waitBudget } = require('./webship');
+const { buildSelector, clickLocator, failure, friendly, resolveAssetFile, registeredNameHint, waitBudget, isTimeout, seconds, excerpt } = require('./webship');
 
 // Wrap a Playwright action with a friendlier error pointing at the
 // failing locator + Gherkin step. Pass `label` describing the step
@@ -190,6 +190,13 @@ When(/^(I |we )*click "([^"]*)?" by( its)*(?: "([^"]*)?")* (attribute|attr)$/, a
 /**
  * Click a clickable element inside a table row identified by text.
  *
+ * Waits for the lookup length of the configuration
+ * (`worldParameters.timeouts.lookup`) for a visible row that holds the row's
+ * text (a table that loads after the page), then for a link or a button of
+ * that whole text or accessible name in it, and clicks the visible one. A row
+ * or a control that is not there fails at once with what the page shows,
+ * not with Playwright's 30-second timeout.
+ *
  * Example #1: When I click "Edit" in the "John Smith" row
  * Example #2: When I click "Delete" in the "Product A" row
  * Example #3: When we click "View Details" in the "Order #12345" row
@@ -198,14 +205,53 @@ When(/^(I |we )*click "([^"]*)?" by( its)*(?: "([^"]*)?")* (attribute|attr)$/, a
  *
  */
 When(/^(I |we )*click "([^"]*)?" in( the)* "([^"]*)?" row$/, async function (pronounCase, clickText, theCase, rowIdentifier) {
-  const row = this.page.locator('tr').filter({ hasText: rowIdentifier }).first();
-  const clickable = row.locator('a, button, [role="button"], input[type="submit"], input[type="button"]')
-    .filter({ hasText: wholeText(clickText) });
-  if (await clickable.count() > 0) {
-    await clickable.first().click();
-  } else {
-    await row.getByText(clickText, { exact: true }).first().click();
+  const page = this.page;
+  const timeout = waitBudget(this, 'lookup');
+  const rows = page.locator('tr').filter({ hasText: rowIdentifier });
+  const visibleRows = rows.filter({ visible: true });
+  try {
+    await visibleRows.first().waitFor({ state: 'visible', timeout });
+  } catch (e) {
+    if (!isTimeout(e)) throw e;
+    const shown = (await page.locator('tr').filter({ visible: true }).allInnerTexts().catch(() => []))
+      .map((text) => excerpt(text, 80)).filter(Boolean);
+    throw failure(page, `Could not click "${clickText}" in the "${rowIdentifier}" row: no visible table row contains "${rowIdentifier}".`, {
+      found: shown.length ? shown.slice(0, 10).map((text) => `"${text}"`).join(', ') + (shown.length > 10 ? `, and ${shown.length - 10} more rows` : '') : 'no visible table row on the page',
+      hint: `the step waited ${seconds(timeout)} for a visible table row that holds "${rowIdentifier}"; check its spelling and letter case, or wait for the table to load.`,
+    });
   }
+  const row = visibleRows.first();
+  const controls = 'a, button, [role="button"], input[type="submit"], input[type="button"]';
+  // The old match first: a link or a button of that whole text; then by its
+  // accessible name (an icon button with an aria-label), then any element of
+  // that exact text in the row.
+  const groups = [
+    row.locator(controls).filter({ hasText: wholeText(clickText) }),
+    row.getByRole('link', { name: clickText, exact: true }),
+    row.getByRole('button', { name: clickText, exact: true }),
+    row.getByText(clickText, { exact: true }),
+  ];
+  try {
+    await groups.reduce((any, group) => any.or(group)).filter({ visible: true }).first().waitFor({ state: 'visible', timeout });
+  } catch (e) {
+    if (!isTimeout(e)) throw e;
+    const names = (await row.locator(controls).filter({ visible: true }).evaluateAll((els) => els.map((el) => (el.getAttribute('aria-label') || el.innerText || el.value || '').trim())).catch(() => []))
+      .filter(Boolean);
+    throw failure(page, `Could not click "${clickText}" in the "${rowIdentifier}" row: the row has no visible link or button "${clickText}".`, {
+      found: names.length ? `the row's links and buttons: ${names.map((name) => `"${excerpt(name, 40)}"`).join(', ')}` : 'no link or button in the row',
+      hint: 'the text is matched whole, letter case included; a control that shows on hover is reached with: When I hover over "<selector>" first.',
+    });
+  }
+  for (const group of groups) {
+    const visible = group.filter({ visible: true });
+    if (await visible.count() > 0) {
+      await clickLocator(page, visible.first(), clickText, { world: this });
+      return;
+    }
+  }
+  // The control went between the wait and the click (the row was drawn again):
+  // the click fails with why.
+  await clickLocator(page, groups[0].first(), clickText, { world: this });
 });
 
 /**

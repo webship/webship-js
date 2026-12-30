@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Row actions</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    td { padding: 4px 8px; }
+    .menu { display: none; }
+  </style>
+</head>
+<body>
+  <h1>People</h1>
+  <!-- The rows are drawn 2.5 seconds after the press: later than the settle after a step. -->
+  <button type="button" id="load">Load the people</button>
+  <p id="result"></p>
+  <table>
+    <thead><tr><th>Name</th><th>Role</th><th>Operations</th></tr></thead>
+    <tbody id="people"></tbody>
+  </table>
+  <script>
+    function act(text) { document.getElementById('result').textContent = text; }
+    document.getElementById('load').addEventListener('click', function () {
+      setTimeout(function () {
+        document.getElementById('people').innerHTML =
+          '<tr><td>John Smith</td><td>Editor</td><td><span class="menu"><a href="#" onclick="act(\'Editing (hidden) John Smith\'); return false;">Edit</a></span>' +
+          '<a href="#" onclick="act(\'Editing John Smith\'); return false;">Edit</a> ' +
+          '<button type="button" aria-label="Delete" onclick="act(\'Deleting John Smith\')">&#x1F5D1;</button></td></tr>' +
+          '<tr><td>Jane Doe</td><td>Author</td><td><a href="#" onclick="act(\'Editing Jane Doe\'); return false;">Edit</a></td></tr>';
+      }, 2500);
+    });
+  </script>
+</body>
+</html>
