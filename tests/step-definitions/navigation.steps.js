@@ -5,7 +5,6 @@
 // and URL/path assertions.
 
 const { Given, When, Then } = require('@cucumber/cucumber');
-const assert = require('assert');
 const { gotoUrl, resolveUrl, waitForPageLoad, smartSettle, failure, waitBudget, readUntil, isTimeout, seconds } = require('./webship');
 
 /**
@@ -289,7 +288,10 @@ Then(/^(I |we )*should( not)* be on( the)* (homepage|frontpage)$/, async functio
 });
 
 /**
- * Assert that the current path is or is not equal to the specified path.
+ * Assert that the address of the page contains, or does not contain, the
+ * text given. The step waits up to the lookup length
+ * (`worldParameters.timeouts.lookup`, 5 seconds by default) for a navigation
+ * in progress: a click or a key press that starts it, a redirect.
  *
  * Example #1: Then I should be on "/"
  * Example #2: And I should be on "/user/login"
@@ -304,16 +306,22 @@ Then(/^(I |we )*should( not)* be on( the)* (homepage|frontpage)$/, async functio
  *
  */
 Then(/^(I |we )*should( not)* be on( the)* "([^"]*)?"( page)*$/, async function (pronounCase, notCase, theCase, url, pageCase) {
-  const currentUrl = this.page.url();
-  if (notCase) {
-    assert.ok(!currentUrl.includes(url), `URL should NOT contain "${url}" but it is: ${currentUrl}`);
-  } else {
-    assert.ok(currentUrl.includes(url), `URL should contain "${url}" but it is: ${currentUrl}`);
-  }
+  const holds = (address) => (notCase ? !address.includes(url) : address.includes(url));
+  const timeout = waitBudget(this, 'lookup');
+  const last = await readUntil(this, () => this.page.url(), holds, timeout);
+  if (typeof last === 'string' && holds(last)) return;
+  throw failure(this.page, notCase
+    ? `Expected not to be on "${url}", but the address contains it.`
+    : `Expected to be on "${url}", but the address does not contain it.`, {
+    found: `the address after ${seconds(timeout)}: ${last}`,
+    hint: 'the step checks that the whole address contains the text, letter case included; for the path alone, use: Then the path should be "/path".',
+  });
 });
 
 /**
  * Assert that the current URL matches or does not match a regex pattern.
+ * The step waits up to the lookup length (`worldParameters.timeouts.lookup`,
+ * 5 seconds by default) for a navigation in progress.
  *
  * Example #1: Then the url should match "/contact-us.html"
  * Example #2: Then the url should not match "/contact-us.html"
@@ -323,11 +331,22 @@ Then(/^(I |we )*should( not)* be on( the)* "([^"]*)?"( page)*$/, async function 
  *
  */
 Then(/^(the )*url should( not)* match "([^"]*)?"$/, async function (theCase, notCase, pattern) {
-  const currentUrl = this.page.url();
-  const regex = new RegExp(pattern);
-  if (notCase) {
-    assert.ok(!regex.test(currentUrl), `URL "${currentUrl}" should NOT match "${pattern}" but it does.`);
-  } else {
-    assert.ok(regex.test(currentUrl), `URL "${currentUrl}" should match "${pattern}" but it does not.`);
+  let regex;
+  try {
+    regex = new RegExp(pattern);
+  } catch (e) {
+    throw failure(this.page, `"${pattern}" is not a valid regular expression: ${e.message}`, {
+      hint: 'escape the characters that have a meaning in a regular expression, such as ( ) [ ] ? + * and .',
+    });
   }
+  const holds = (address) => regex.test(address) !== !!notCase;
+  const timeout = waitBudget(this, 'lookup');
+  const last = await readUntil(this, () => this.page.url(), holds, timeout);
+  if (typeof last === 'string' && holds(last)) return;
+  throw failure(this.page, notCase
+    ? `The address should not match "${pattern}", but it does.`
+    : `The address should match "${pattern}", but it does not.`, {
+    found: `the address after ${seconds(timeout)}: ${last}`,
+    hint: 'the pattern is a regular expression tried against the whole address, query included.',
+  });
 });

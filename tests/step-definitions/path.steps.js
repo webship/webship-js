@@ -3,9 +3,33 @@
 // URL path and query parameter assertions, basic auth, history navigation.
 
 const { Given, When, Then } = require('@cucumber/cucumber');
-const assert = require('assert');
+const { failure, readUntil, waitBudget, seconds } = require('./webship');
 
 function currentUrl(page) { return new URL(page.url()); }
+
+/**
+ * Wait for the address of the page to pass a check, for the lookup length
+ * (`waitBudget(world, 'lookup')`, 5 s by default): a click or a key press that
+ * starts a navigation, or a redirect, changes the address a moment later.
+ * Returns true when it passed; else the step fails with `failure()` and the
+ * address the page is on.
+ *
+ * @param {WebshipWorld} world
+ * @param {function(URL): boolean} test - Gets the address as a URL.
+ * @param {string} message              - What was expected, for the failure.
+ * @param {string} hint
+ * @returns {Promise<void>}
+ */
+async function expectAddress(world, test, message, hint) {
+  const timeout = waitBudget(world, 'lookup');
+  const read = () => currentUrl(world.page);
+  const last = await readUntil(world, read, (u) => !!u && test(u), timeout);
+  if (last && test(last)) return;
+  throw failure(world.page, message, {
+    found: last ? `the address after ${seconds(timeout)}: ${last.href}` : undefined,
+    hint,
+  });
+}
 
 /**
  * Assert the current URL pathname equals an expected string (no query/fragment).
@@ -18,7 +42,8 @@ function currentUrl(page) { return new URL(page.url()); }
  *
  */
 Then('the path should be {string}', async function (path) {
-  assert.strictEqual(currentUrl(this.page).pathname, path);
+  await expectAddress(this, (u) => u.pathname === path, `The path should be "${path}", but it is not.`,
+    'the path is the address without the host, the query and the fragment, compared exactly (a trailing slash counts).');
 });
 
 /**
@@ -32,7 +57,8 @@ Then('the path should be {string}', async function (path) {
  *
  */
 Then('the path should not be {string}', async function (path) {
-  assert.notStrictEqual(currentUrl(this.page).pathname, path);
+  await expectAddress(this, (u) => u.pathname !== path, `The path should not be "${path}", but it is.`,
+    'the path is the address without the host, the query and the fragment.');
 });
 
 /**
@@ -46,8 +72,8 @@ Then('the path should not be {string}', async function (path) {
  *
  */
 Then('current url should have the {string} parameter', async function (param) {
-  const u = currentUrl(this.page);
-  assert.ok(u.searchParams.has(param), `Query param "${param}" not present in ${u.href}.`);
+  await expectAddress(this, (u) => u.searchParams.has(param), `The address should have the "${param}" parameter, but it does not.`,
+    'a parameter is a name in the query of the address (?name=value), letter case included.');
 });
 
 /**
@@ -61,8 +87,8 @@ Then('current url should have the {string} parameter', async function (param) {
  *
  */
 Then('current url should have the {string} parameter with the {string} value', async function (param, value) {
-  const u = currentUrl(this.page);
-  assert.strictEqual(u.searchParams.get(param), value);
+  await expectAddress(this, (u) => u.searchParams.get(param) === value, `The address should have the "${param}" parameter with the "${value}" value, but it does not.`,
+    'the value is compared exactly, after the address is decoded (a + or %20 reads as a space).');
 });
 
 /**
@@ -76,8 +102,8 @@ Then('current url should have the {string} parameter with the {string} value', a
  *
  */
 Then('current url should not have the {string} parameter', async function (param) {
-  const u = currentUrl(this.page);
-  assert.ok(!u.searchParams.has(param), `Query param "${param}" should not be present.`);
+  await expectAddress(this, (u) => !u.searchParams.has(param), `The address should not have the "${param}" parameter, but it does.`,
+    'a parameter is a name in the query of the address (?name=value), letter case included.');
 });
 
 /**
@@ -91,8 +117,8 @@ Then('current url should not have the {string} parameter', async function (param
  *
  */
 Then('current url should not have the {string} parameter with the {string} value', async function (param, value) {
-  const u = currentUrl(this.page);
-  assert.notStrictEqual(u.searchParams.get(param), value);
+  await expectAddress(this, (u) => u.searchParams.get(param) !== value, `The address should not have the "${param}" parameter with the "${value}" value, but it does.`,
+    'the value is compared exactly, after the address is decoded.');
 });
 
 /**

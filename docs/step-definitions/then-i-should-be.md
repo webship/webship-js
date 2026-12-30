@@ -18,6 +18,8 @@ Each step allows testers to validate whether the current page matches expected n
 
 **The homepage** is `launchUrl`, the address `launchUrl` redirects to (a site that sends `/` to a language prefix such as `/en/`), or the address the browser shows once `Given I am on the homepage` or `When I go to the homepage` has opened it (a home page that rewrites its own address while it loads, as Jira's dashboard does); the query, the fragment and a trailing slash do not count. Any other page of the site is not the homepage: check it with `Then I should be on "/path"`. The homepage steps wait up to 5 seconds for a navigation in progress (the back button, a redirect after a form).
 
+`Then I should (not) be on "…"` checks that the whole address contains the text. It waits the same way, up to the lookup length (`worldParameters.timeouts.lookup`, 5 seconds by default), for the address to change after a click, a key press or a redirect, as do `the url should (not) match "…"`, `the path should (not) be "…"` and the `current url should (not) have the "…" parameter` checks. A failure names the address the page was on when the wait ended.
+
 ## Purpose
 
 These assertions verify successful navigation by confirming the user's location within the website after executing actions like clicking links, submitting forms, or using browser controls. They serve as validation checkpoints in automated testing workflows.
