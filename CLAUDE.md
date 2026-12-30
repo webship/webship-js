@@ -78,7 +78,7 @@ HEADLESS=false SLOW_MO=800 npx cucumber-js tests/features/x.feature   # watch a 
 ```
 
 Env vars: `LAUNCH_URL`, `BROWSER`, `HEADLESS`, `SLOW_MO`, `FORCE_COLOR`,
-`WEBSHIP_AUTO_SETTLE`, `WEBSHIP_STEP_TIMEOUT`, `WEBSHIP_WAIT_LOOKUP` / `_STEP` / `_PAGE`, `WEBSHIP_USER_<HANDLE>_USERNAME` / `_PASSWORD`, `WEBSHIP_REPORT_DISABLE`, `WEBSHIP_REPORT_ARGS`, `WEBSHIP_REPORT_JSON`,
+`WEBSHIP_AUTO_SETTLE`, `WEBSHIP_STEP_TIMEOUT`, `WEBSHIP_WAIT_LOOKUP` / `_STEP` / `_PAGE` / `_SETTLE`, `WEBSHIP_USER_<HANDLE>_USERNAME` / `_PASSWORD`, `WEBSHIP_REPORT_DISABLE`, `WEBSHIP_REPORT_ARGS`, `WEBSHIP_REPORT_JSON`,
 `WEBSHIP_FILTER_HOOK_LINES`, `WEBSHIP_SCREENSHOT_*`, `WEBSHIP_VIDEO*`,
 `WEBSHIP_JS_ERROR_*`, `WEBSHIP_SELECTORS_BREAKPOINTS`, `DIFFY_*`. Every one of them mirrors a
 `worldParameters` key in `cucumber.js` — that file is the annotated
@@ -145,7 +145,7 @@ Everything shared lives here; every `*.steps.js` does
 * **`PlaywrightWorld` is exported** so a project extends it
   (`setWorldConstructor(class extends PlaywrightWorld { … })`) instead of
   replacing it; a World that does not extend it is reported once at the
-  start of the run. Its `smartSettle(budget = 1500)` method is the settle a
+  start of the run. Its `smartSettle(budget = waitBudget(this, 'settle'))` method is the settle a
   custom step calls after changing the page.
 * **Shared helpers** (exported): `smartSettle`, `waitForPageLoad`,
   `buildSelector`, `gotoUrl`, `fillField`, `getLocatorText`, `pad`,
@@ -395,7 +395,9 @@ Static `sleep` is forbidden in step bodies. Every wait step uses
 Conditions 4/5/6 are evaluated atomically in one `waitForFunction`, so a
 late-firing `setTimeout` that mutates the DOM re-arms the wait.
 
-Auto-settle hook: `AfterStep` runs `smartSettle(page, 1500)` after every
+Auto-settle hook: `AfterStep` runs `smartSettle(page, settle)` (the
+`settle` length, `worldParameters.timeouts.settle` /
+`WEBSHIP_WAIT_SETTLE`, 1500 ms by default) after every
 step whose own words (quoted arguments left out) match
 `STATE_MUTATING_STEP` (click / press / fill / select / check / attach /
 reload / navigate, and the verbs projects use: add / open / delete / save /

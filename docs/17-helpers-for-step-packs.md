@@ -52,6 +52,7 @@ The configured length of a wait, for every `timeout:` of a pack's steps.
 | `lookup` | `WEBSHIP_WAIT_LOOKUP` | `lookup` | 5 s | An element a step is about to click, type into or read. |
 | `step` | `WEBSHIP_WAIT_STEP` | `step` | 10 s | What a step waits to see after an action. |
 | `page` | `WEBSHIP_WAIT_PAGE` | `page` | 30 s | A page or an app to load. |
+| `settle` | `WEBSHIP_WAIT_SETTLE` | `settle` | 1.5 s | The settle after an action step (the auto-settle, and `this.smartSettle()` with no length). |
 
 The env var wins over the key, the key over the default. Every length is kept
 at least 5 s below the step timeout (`WEBSHIP_STEP_TIMEOUT`, 45 s), so the wait

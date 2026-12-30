@@ -88,11 +88,22 @@ function world(page, parameters) {
 // waitBudget (#769)
 // ---------------------------------------------------------------------------
 
-test('waitBudget: the defaults are lookup 5 s, step 10 s, page 30 s', async () => {
+test('waitBudget: the defaults are lookup 5 s, step 10 s, page 30 s, settle 1.5 s', async () => {
   assert.strictEqual(helpers.waitBudget(), 10000);
   assert.strictEqual(helpers.waitBudget(world(null), 'lookup'), 5000);
   assert.strictEqual(helpers.waitBudget(world(null), 'step'), 10000);
   assert.strictEqual(helpers.waitBudget(world(null), 'page'), 30000);
+  assert.strictEqual(helpers.waitBudget(world(null), 'settle'), 1500);
+});
+
+test('waitBudget: the settle length comes from worldParameters.timeouts.settle, then WEBSHIP_WAIT_SETTLE', async () => {
+  assert.strictEqual(helpers.waitBudget(world(null, { timeouts: { settle: 4000 } }), 'settle'), 4000);
+  process.env.WEBSHIP_WAIT_SETTLE = '2500';
+  try {
+    assert.strictEqual(helpers.waitBudget(world(null, { timeouts: { settle: 4000 } }), 'settle'), 2500);
+  } finally {
+    delete process.env.WEBSHIP_WAIT_SETTLE;
+  }
 });
 
 test('waitBudget: worldParameters.timeouts wins over the default', async () => {
@@ -126,7 +137,7 @@ test('waitBudget: a length is kept 5 s below the step timeout', async () => {
 });
 
 test('waitBudget: an unknown kind fails with the kinds there are', async () => {
-  await rejectsFriendly(Promise.resolve().then(() => helpers.waitBudget(world(null), 'slow')), /There is no wait length "slow"[\s\S]*lookup, step, page/, { page: false });
+  await rejectsFriendly(Promise.resolve().then(() => helpers.waitBudget(world(null), 'slow')), /There is no wait length "slow"[\s\S]*lookup, step, page, settle/, { page: false });
 });
 
 // ---------------------------------------------------------------------------

@@ -9,7 +9,10 @@
 // for ... to appear" waits for an element that shows after 11 seconds, past
 // the 10 seconds of the default; with worldParameters.minWaitTime.page (the
 // settle of a navigation, a pacing value) at 1 ms, the navigation steps still
-// open the page: they wait for it with the page length, not the pacing value.
+// open the page: they wait for it with the page length, not the pacing value;
+// with worldParameters.timeouts.settle at 4 seconds, the settle after a press
+// waits for a text the press shows 3 seconds later, past the 1.5 seconds of
+// the default.
 //
 // The pages are data: URLs: no server is needed.
 //
@@ -28,12 +31,15 @@ const steps = path.join(tmp, 'wait-lengths.steps.js');
 const feature = path.join(tmp, 'wait-lengths.feature');
 
 const QUIET = '<p>Quiet page</p>';
+const SHOWS_ON_PRESS = '<button onclick="setTimeout(function () { document.body.insertAdjacentHTML(\'beforeend\', \'<p>Shown</p>\'); }, 3000)">Show</button>';
 const SHOWS_LATE = '<p id="late" hidden>Late</p><script>setTimeout(function () { document.getElementById("late").hidden = false; }, 11000);</script>';
 
 const cucumber = path.join(ROOT, 'node_modules', '@cucumber', 'cucumber');
 fs.writeFileSync(steps, [
-  `const { Given } = require(${JSON.stringify(cucumber)});`,
+  `const { Given, Then } = require(${JSON.stringify(cucumber)});`,
   `Given('a quiet page', async function () { await this.page.goto('data:text/html,' + encodeURIComponent(${JSON.stringify(QUIET)})); });`,
+  `Given('a page whose button shows a text 3 seconds after a press', async function () { await this.page.goto('data:text/html,' + encodeURIComponent(${JSON.stringify(SHOWS_ON_PRESS)})); });`,
+  `Then('the text is already there', async function () { if (!(await this.page.evaluate(() => document.body.innerText.includes('Shown')))) throw new Error('The text is not there: the settle after the press did not wait for it.'); });`,
   `Given('a page whose element shows after 11 seconds', async function () { await this.page.goto('data:text/html,' + encodeURIComponent(${JSON.stringify(SHOWS_LATE)})); });`,
   '',
 ].join('\n'));
@@ -44,6 +50,7 @@ const scenarios = [
   ['A web-first matcher without a length gives up after the lookup length', 'Given a quiet page\n    Then "#never" should be visible', 'failed', 0.8, 3.5, 'Expected "#never" to be visible'],
   ['A checkbox step gives up after the lookup length', 'Given a quiet page\n    When I check the checkbox "Never there"', 'failed', 0.8, 3.5, 'was found after 1 second'],
   ['A navigation waits for the page with the page length, not the pacing value', 'When I go to the homepage\n    And I am on the homepage\n    And I am an anonymous user\n    Then I should see "Home page"', 'passed', 0, 3.5, null],
+  ['The settle after a press waits for the settle length', 'Given a page whose button shows a text 3 seconds after a press\n    When I press "Show"\n    Then the text is already there', 'passed', 0, 1, null],
   ['A wait for an element waits for the step length', 'Given a page whose element shows after 11 seconds\n    When I wait for "#late" to appear', 'passed', 10.5, 14.5, null],
 ];
 fs.writeFileSync(feature, ['Feature: Built-in steps wait for the configured lengths', ''].concat(
@@ -52,7 +59,7 @@ fs.writeFileSync(feature, ['Feature: Built-in steps wait for the configured leng
 
 const base = require(path.join(ROOT, 'cucumber.js')).default;
 const world = JSON.parse(JSON.stringify(base.worldParameters));
-world.timeouts = Object.assign({}, world.timeouts, { lookup: 1000 });
+world.timeouts = Object.assign({}, world.timeouts, { lookup: 1000, settle: 4000 });
 world.minWaitTime = Object.assign({}, world.minWaitTime, { page: 1 });
 world.launchUrl = 'data:text/html,' + encodeURIComponent('<p>Home page</p>');
 fs.writeFileSync(config, 'module.exports = { default: ' + JSON.stringify({
@@ -70,6 +77,7 @@ const env = Object.assign({ SLOW_MO: '0' }, process.env, {
   WEBSHIP_WAIT_STEP: '14000',
 });
 delete env.WEBSHIP_WAIT_LOOKUP;
+delete env.WEBSHIP_WAIT_SETTLE;
 delete env.WEBSHIP_STEP_TIMEOUT;
 spawnSync(process.execPath, [path.join(cucumber, 'bin', 'cucumber.js'), '--config', path.relative(ROOT, config)], {
   cwd: ROOT,
