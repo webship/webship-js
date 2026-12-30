@@ -549,9 +549,13 @@ async function oneVisible(loc) {
 
 /**
  * Fill a form field located by label, placeholder, or `[name]`. Resolution
- * order: label → placeholder → name. A label that names several elements
- * fills the one that is visible (see oneVisible). Throws a friendly error when
- * none match, suggesting the by-attr variant.
+ * order: label → placeholder → name. The field may come a moment later (a
+ * modal, a client-rendered form): the step waits for any of the three for the
+ * lookup length (`waitBudget(world, 'lookup')`, 5 s by default). A label or a
+ * placeholder that names several elements fills the one that is visible (see
+ * oneVisible); of several fields with that name, the first visible one is
+ * filled (a hidden copy in a closed menu is passed over). Throws a friendly
+ * error when none match, suggesting the by-attr variant.
  *
  * @param {import('playwright').Page} page
  * @param {string} field - Label / placeholder / name.
@@ -563,21 +567,30 @@ async function fillField(page, field, value, world) {
   // An empty value in a step ("") reaches the definition as null: it means "".
   value = value === undefined || value === null ? '' : String(value);
   const byLabel = page.getByLabel(field, { exact: true });
+  const byPlaceholder = page.getByPlaceholder(field, { exact: true });
+  const byName = page.locator(`[name="${field}"]`);
+  // Wait for the first of the three to be on the page; the order below still
+  // decides which one is filled.
+  const timeout = waitBudget(world, 'lookup');
+  try {
+    await byLabel.or(byPlaceholder).or(byName).first().waitFor({ state: 'attached', timeout });
+  } catch (e) {
+    if (!isTimeout(e)) throw failure(page, `Could not look for a field for "${field}".`, { hint: `${humanize(e)}.` });
+  }
   if (await byLabel.count() > 0) {
     await fillLocator(page, await oneVisible(byLabel), value, field, world);
     return;
   }
-  const byPlaceholder = page.getByPlaceholder(field, { exact: true });
   if (await byPlaceholder.count() > 0) {
-    await fillLocator(page, byPlaceholder, value, field, world);
+    await fillLocator(page, await oneVisible(byPlaceholder), value, field, world);
     return;
   }
-  const byName = page.locator(`[name="${field}"]`).first();
   if (await byName.count() > 0) {
-    await fillLocator(page, byName, value, field, world);
+    const visible = byName.filter({ visible: true });
+    await fillLocator(page, (await visible.count() > 0 ? visible : byName).first(), value, field, world);
     return;
   }
-  throw failure(page, `Could not find a field for "${field}".`, {
+  throw failure(page, `Could not find a field for "${field}" after ${seconds(timeout)}.`, {
     hint: registeredNameHint(world, field, { withSelector: (selector) => `I fill in the field "${selector}" with "${value}"` }) ||
       `the step looks for a field whose label, placeholder or name is exactly "${field}", letter case included. For an id, a class or another attribute, use: I fill in "${field}" with "${value}" by attr`,
   });
@@ -607,8 +620,10 @@ async function fillLocator(page, loc, value, name, world) {
     try {
       if (await loc.count() === 0) state = 'missing';
       else if (!(await loc.first().isVisible())) state = 'hidden';
-      else if (await loc.first().isDisabled({ timeout: 1000 })) state = 'disabled';
-      else if (!(await loc.first().isEditable({ timeout: 1000 }))) state = 'read-only';
+      // The field is on the page: these read its state at once, and wait
+      // only if it is drawn again meanwhile.
+      else if (await loc.first().isDisabled({ timeout })) state = 'disabled';
+      else if (!(await loc.first().isEditable({ timeout }))) state = 'read-only';
     } catch { /* the page changed while it was looked at */ }
     if (state === 'missing') {
       throw failure(page, `No field with "${name}" was found after ${seconds(timeout)}.`, {
