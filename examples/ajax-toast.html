@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>A save that shows a message that closes itself</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    .toast { position: fixed; top: 12px; right: 12px; padding: 12px; background: #2e7d32; color: #fff; }
+  </style>
+</head>
+<body>
+  <h1>New product</h1>
+  <!-- The save sends a request; its answer shows a message that redraws its
+       countdown every 100 ms and closes itself after 5 seconds. -->
+  <button type="button" id="save">Save</button>
+  <!-- The load starts its request 300 ms after the press, from a timer. -->
+  <button type="button" id="load">Load the stock</button>
+  <p id="stock"></p>
+  <script>
+    document.getElementById('save').addEventListener('click', function () {
+      fetch('/ajax-toast.html?save=1').then(function () {
+        var toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.setAttribute('role', 'status');
+        var left = 50;
+        toast.innerHTML = 'Product created <span class="countdown"></span>';
+        document.body.appendChild(toast);
+        (function tick() {
+          toast.querySelector('.countdown').textContent = '(' + (left / 10).toFixed(1) + ' s)';
+          if (left-- > 0) setTimeout(tick, 100); else toast.remove();
+        })();
+      });
+    });
+    document.getElementById('load').addEventListener('click', function () {
+      setTimeout(function () {
+        fetch('/ajax-toast.html?stock=1').then(function () {
+          document.getElementById('stock').textContent = '12 loaves in stock';
+        });
+      }, 300);
+    });
+  </script>
+</body>
+</html>

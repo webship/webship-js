@@ -146,6 +146,14 @@ When(/^(I |we )*wait until( the)* page( is)* loaded*$/, async function (pronounC
  * Wait for active XHR/fetch requests to complete. "AJAX" may be written in
  * any letter case.
  *
+ * The step waits for the requests, up to the step length
+ * (`worldParameters.timeouts.step`): it ends when the page is quiet, or once
+ * no request has been in flight for the settle length
+ * (`worldParameters.timeouts.settle`, 1.5 s by default), whatever the page
+ * draws meanwhile. So a message that counts down and closes itself after the
+ * save ("Product created", gone after 5 seconds) is still there for the next
+ * step. A request a short timer starts after the action is still waited for.
+ *
  * Example #1: When I wait for AJAX to finish
  * Example #2: And I wait for AJAX to finish
  * Example #3: When we wait for AJAX to finish
@@ -154,7 +162,7 @@ When(/^(I |we )*wait until( the)* page( is)* loaded*$/, async function (pronounC
  *
  */
 When(/^(I |we )*wait for (?:AJAX|ajax|Ajax) to finish$/, async function (pronounCase) {
-  await smartSettle(this.page, waitBudget(this, 'step'));
+  await smartSettle(this.page, waitBudget(this, 'step'), { requestsIdleFor: waitBudget(this, 'settle') });
 });
 
 /**
