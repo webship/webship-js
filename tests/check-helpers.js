@@ -112,6 +112,24 @@ test('uniqueValue: the worker of a --parallel run is part of the value', async (
 });
 
 // ---------------------------------------------------------------------------
+// failure: the error status of the page
+// ---------------------------------------------------------------------------
+
+test('failure: a page that answered with an error status says so on its Page line', async (page, base) => {
+  await page.goto(`${base}/no-such-page.html`);
+  const message = helpers.failure(page, 'The text "Welcome" was not found.', { hint: 'check the spelling.' }).message;
+  assert.match(message, /^\s*Page: \S+\/no-such-page\.html \(the page answered 404\b/m);
+});
+
+test('failure: a page that answered 200, or an address the History API moved on, names no status', async (page, base) => {
+  await page.goto(`${base}/fill-unreachable.html`);
+  assert.doesNotMatch(helpers.failure(page, 'Missed.', { hint: 'x.' }).message, /answered/);
+  await page.goto(`${base}/no-such-page.html`);
+  await page.evaluate(() => history.pushState({}, '', '/elsewhere.html'));
+  assert.doesNotMatch(helpers.failure(page, 'Missed.', { hint: 'x.' }).message, /answered/);
+});
+
+// ---------------------------------------------------------------------------
 // waitBudget (#769)
 // ---------------------------------------------------------------------------
 

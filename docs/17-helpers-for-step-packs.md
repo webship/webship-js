@@ -98,7 +98,7 @@ loop (`while (Date.now() < deadline) { read; sleep }`).
   ends the step plainly.
 - On a miss it throws `failure(page, message, { found, hint })`: `Found:` is
   the last value (or `options.found(last)`), with the time it was read for;
-  `Page:` is the World's page, when it has one.
+  `Page:` is the World's page, when it has one; it says "(the page answered 404 Not Found)" when the document the page shows answered with an error status.
 
 ```js
 Then(/^the total should be (-?[\d.,]+)$/, async function (wanted) {
