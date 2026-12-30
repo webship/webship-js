@@ -87,6 +87,7 @@ timeouts: {
   lookup: 5000,   // ms — an element a step is about to act on
   step: 10000,    // ms — what a step waits to see
   page: 30000,    // ms — a page to load
+  settle: 1500,   // ms — the settle after an action step
 }
 ```
 
@@ -105,6 +106,7 @@ minutes`) keeps it. Every key is optional, and so is the block.
 | `lookup` | `WEBSHIP_WAIT_LOOKUP` | `5000` | An element a step is about to click, type into or read. |
 | `step` | `WEBSHIP_WAIT_STEP` | `10000` | What a step waits to see after an action: a text, a value, a row. |
 | `page` | `WEBSHIP_WAIT_PAGE` | `30000` | A page or an app to load. |
+| `settle` | `WEBSHIP_WAIT_SETTLE` | `1500` | The settle after a step that changes the page (the auto-settle; `this.smartSettle()` with no length). It ends early when the page is quiet. |
 
 The env var wins over the key. A length is kept at least 5 s below the step
 timeout (`WEBSHIP_STEP_TIMEOUT`, 45 s by default), so the wait gives up first
@@ -352,7 +354,7 @@ then fails.
 
 | Env var | Effect |
 | --- | --- |
-| `WEBSHIP_AUTO_SETTLE` | Set to `off` to disable the BBR auto-settle hook (`smartSettle(page, 1500)` after every state-changing step; see [BBR smart waits](02-bbr-smart-waits.md#auto-settle-after-actions) for the verbs). |
+| `WEBSHIP_AUTO_SETTLE` | Set to `off` to disable the BBR auto-settle hook (`smartSettle(page, settle)` after every state-changing step, `timeouts.settle`, 1500 ms by default; see [BBR smart waits](02-bbr-smart-waits.md#auto-settle-after-actions) for the verbs). |
 | `WEBSHIP_STEP_TIMEOUT` | Cucumber step timeout in milliseconds. Defaults to `45000`. webship-js calls `setDefaultTimeout()` when its step definitions load, which overrides a `timeout` set in your own `cucumber.js`, so raise it here instead. A step whose length the scenario gives (`I wait 2 minutes`, `… within 60 seconds`) is not cut by it: it runs for that length, and gives up 15 seconds past it on a page that stopped answering. |
 | `WEBSHIP_REPORT_DISABLE` | Set to `1` to skip auto-generating the HTML report on cucumber-js process exit. |
 | `WEBSHIP_REPORT_JSON` | The JSON report the HTML report is built from at the end of a run. Without it, the file of the `json:` formatter of the command line or of `cucumber.js` is used, else `tests/reports/cucumber_report.json`. With `--parallel`, the report is built once, after the whole JSON report is written. |

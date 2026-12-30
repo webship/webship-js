@@ -1229,11 +1229,12 @@ function failure(page, message, details) {
 
 // The wait lengths of worldParameters.timeouts, in ms: `lookup` for an
 // element a step is about to act on, `step` for what a step waits to see,
-// `page` for a page to load.
+// `page` for a page to load, `settle` for the settle after an action step.
 const WAIT_BUDGET = Object.freeze({
   lookup: 5000,
   step: 10000,
   page: 30000,
+  settle: 1500,
 });
 
 // A wait ends this long before the step timeout, so its friendly failure is
@@ -1246,12 +1247,12 @@ const WAIT_BUDGET_MARGIN_MS = 5000;
  *
  * Read in this order: the env var `WEBSHIP_WAIT_<KIND>` (ms), then
  * `worldParameters.timeouts.<kind>` (ms), then the default (lookup 5 s,
- * step 10 s, page 30 s). The length is kept at least 5 s below the step
+ * step 10 s, page 30 s, settle 1.5 s). The length is kept at least 5 s below the step
  * timeout (`WEBSHIP_STEP_TIMEOUT`, 45 s), so the wait gives up first and its
  * friendly failure reaches the tester.
  *
  * @param {WebshipWorld} [world]          - The World of the step (its worldParameters).
- * @param {'lookup'|'step'|'page'} [kind='step']
+ * @param {'lookup'|'step'|'page'|'settle'} [kind='step']
  * @returns {number} The length in ms.
  */
 function waitBudget(world, kind) {
@@ -2241,7 +2242,8 @@ class PlaywrightWorld extends World {
   /**
    * Wait for the page to settle the way the built-in action steps do: no
    * request in flight, no pending timer and a DOM quiet for 250 ms, bounded
-   * by `budget` ms (by default 1500, the budget after a step). For a
+   * by `budget` ms (by default the settle length after a step,
+   * `waitBudget(this, 'settle')`, 1500 unless configured). For a
    * project's own step that changes the page:
    *
    *   When('I add {string} to the cart', async function (item) {
@@ -2249,12 +2251,12 @@ class PlaywrightWorld extends World {
    *     await this.smartSettle();
    *   });
    *
-   * @param {number} [budget=1500]
+   * @param {number} [budget=waitBudget(this, 'settle')]
    * @returns {Promise<void>}
    */
   async smartSettle(budget) {
     if (!this.page) return;
-    await smartSettle(this.page, typeof budget === 'number' && budget > 0 ? budget : 1500);
+    await smartSettle(this.page, typeof budget === 'number' && budget > 0 ? budget : waitBudget(this, 'settle'));
   }
 
   async closeBrowser() {
@@ -2581,7 +2583,8 @@ BeforeStep(async function () {
 
 // BBR: the verbs of a step that changes the page — the built-in ones (click,
 // press, fill, …) and the ones a project's own steps use (add, open, delete,
-// save, log in, …). After such a step, run a short smartSettle so the next
+// save, log in, …). After such a step, run a short smartSettle (the settle
+// length, waitBudget(this, 'settle'): 1500 ms unless configured) so the next
 // step observes the post-action edge instead of a mid-transition state. The
 // verbs are read in the step's own words, not in its quoted arguments: "Then
 // I should see "Delete"" is no action. "scroll" is left out on purpose: a
@@ -2605,7 +2608,7 @@ AfterStep(async function (scope) {
   const text = scope && scope.pickleStep && scope.pickleStep.text;
   if (typeof text !== 'string') return;
   if (!STATE_MUTATING_STEP.test(stepWords(text))) return;
-  try { await smartSettle(this.page, 1500); } catch { /* best effort */ }
+  try { await smartSettle(this.page, waitBudget(this, 'settle')); } catch { /* best effort */ }
 });
 
 
