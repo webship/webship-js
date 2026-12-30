@@ -18,3 +18,8 @@ Feature: Select steps that must fail, and what they say
     Fails with: the element is hidden or off-screen
     Given I am on "/multi-value-fields.html"
     When I select "0" from "field_topics[0][_weight]"
+
+  Scenario: A part of the text of a label that wraps a select list
+    Fails with: No select list with the label, the name or the id "Pickup" was found after 5 seconds.
+    Given I am on "/select-by-label.html"
+    When I select "Friday" from "Pickup"

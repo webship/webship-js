@@ -221,38 +221,69 @@ When(/^(I |we )*fill in( the)* following: by( its)*(?: "([^"]*)?")* (attribute|a
 // ---------------------------------------------------------------------------
 
 /**
- * Find the `<select>` a step names. A CSS selector (it starts with `#`, `.`
- * or `[`) is used as written; any other text is the exact text of the label
- * of the select list, else its name, else its id, whatever its length. A
- * label that names several lists, exactly one of them visible, finds that one.
+ * Find the select list a step names, waiting for it up to `timeout` ms.
+ * A text that starts with `#`, `.` or `[` is a CSS selector, used as written;
+ * any other text is the exact text of the label of the select list, else its
+ * name, else its id, whatever its length. A label that names several lists,
+ * exactly one of them visible, finds that one. A label that wraps its list
+ * (`<label>Pickup day <select>…</select></label>`) names it too: the
+ * accessible name of such a list takes in its selected option ("Pickup day
+ * Friday"), so the exact-label lookup alone misses it.
  *
  * @param {import('playwright').Page} page
  * @param {string} name
- * @returns {Promise<import('playwright').Locator>}
+ * @param {number} timeout - ms.
+ * @returns {Promise<import('playwright').Locator|null>} null when nothing is found in time.
  */
-async function selectList(page, name) {
-  if (/^[#.[]/.test(name)) return page.locator(name).first();
-  // A label that names several lists, one of them shown (the others in the page's closed dialogs): that one.
-  const byLabel = page.getByLabel(name, { exact: true });
-  if (await byLabel.count() > 1) {
-    const visible = byLabel.filter({ visible: true });
-    if (await visible.count() === 1) return visible;
+async function selectList(page, name, timeout) {
+  if (/^[#.[]/.test(name)) {
+    const css = page.locator(name).first();
+    try { await css.waitFor({ state: 'attached', timeout }); } catch (e) { if (!isTimeout(e)) throw e; return null; }
+    return css;
   }
+  const byLabel = page.getByLabel(name, { exact: true });
   const value = name.replace(/["\\]/g, '\\$&');
-  return byLabel
+  const named = byLabel
     .or(page.locator(`select[name="${value}"]`))
-    .or(page.locator(`select[id="${value}"]`))
-    .first();
+    .or(page.locator(`select[id="${value}"]`));
+  // The labels that wrap a select list and hold the text; which of them says
+  // exactly the text is read once they are there.
+  const wrapping = page.locator('label').filter({ has: page.locator('select') }).filter({ hasText: name });
+  try {
+    await named.or(wrapping.locator('select')).first().waitFor({ state: 'attached', timeout });
+  } catch (e) {
+    if (!isTimeout(e)) throw e;
+    return null;
+  }
+  if (await named.count() > 0) {
+    // A label that names several lists, one of them shown (the others in the page's closed dialogs): that one.
+    if (await byLabel.count() > 1) {
+      const visible = byLabel.filter({ visible: true });
+      if (await visible.count() === 1) return visible;
+    }
+    return named.first();
+  }
+  const own = await wrapping.evaluateAll((labels) => labels.map((label) => {
+    const copy = label.cloneNode(true);
+    copy.querySelectorAll('select').forEach((el) => el.remove());
+    return (copy.textContent || '').replace(/\s+/g, ' ').trim();
+  }));
+  const wanted = name.replace(/\s+/g, ' ').trim();
+  const index = own.indexOf(wanted);
+  return index === -1 ? null : wrapping.nth(index).locator('select').first();
 }
 
 /**
  * Select an option from a dropdown by label, id, class, or name.
  *
  * The select list is named by the exact text of its label (one word or
- * several), by its name, by its id, or by a CSS selector that starts with
- * `#`, `.` or `[`. The option is named by its text, else by its value. A
- * select list that is not on the page after 5 seconds (the lookup length), or that has no such
- * option, fails the step at once with the options it has.
+ * several; a label that wraps the list counts), by its name, by its id, or by
+ * a CSS selector that starts with `#`, `.` or `[`. The option is named by its
+ * text, else by its value; selecting by the value prints a note with the
+ * option's text, the one a person reads. The step waits up to the lookup
+ * length (`worldParameters.timeouts.lookup`, 5 seconds by default) for the
+ * list and for the option (a list filled in by a request). A list that is not
+ * there, or has no such option, fails with the options it has.
  *
  * Example #1: When I select "Mercedes" from "Cars"
  * Example #2: When I select "saab" from "#cars"
@@ -262,36 +293,45 @@ async function selectList(page, name) {
  *
  */
 When(/^(I |we )*select "([^"]*)?" from "([^"]*)?"$/, async function (pronounCase, option, selectName) {
-  const loc = await selectList(this.page, selectName);
   const timeout = waitBudget(this, 'lookup');
-  try {
-    await loc.waitFor({ state: 'attached', timeout });
-  } catch (e) {
-    if (!isTimeout(e)) throw e;
+  const loc = await selectList(this.page, selectName, timeout);
+  if (!loc) {
     throw failure(this.page, /^[#.[]/.test(selectName)
       ? `No select list matches "${selectName}" after ${seconds(timeout)}.`
       : `No select list with the label, the name or the id "${selectName}" was found after ${seconds(timeout)}.`, {
       hint: 'name the select list by the exact text of its label, by its name or its id, or by a CSS selector that starts with #, . or [.',
     });
   }
+  const text = new RegExp(`^\\s*${option.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}\\s*$`);
+  const byText = loc.locator('option').filter({ hasText: text });
+  const byValue = loc.locator(`option[value="${option.replace(/["\\]/g, '\\$&')}"]`);
+  // Wait for the option, by its text or by its value: a list a request fills in.
   try {
-    await loc.selectOption({ label: option }, { timeout: 3000 });
-    return;
-  } catch { /* fall through to value-based selection */ }
-  try {
-    await loc.selectOption(option, { timeout: 2000 });
+    await byText.or(byValue).first().waitFor({ state: 'attached', timeout });
   } catch (e) {
-    const options = await loc.evaluate((el) => Array.from(el.options || []).map((o) => o.label || o.text)).catch(() => []);
-    const listed = options.length ? options.map((o) => `"${o}"`).join(', ') : 'no option';
-    if (!isTimeout(e) || options.includes(option)) {
-      throw failure(this.page, `Could not select "${option}" from "${selectName}".`, {
-        found: listed,
-        hint: `${humanize(e)}. A select list that is hidden or disabled cannot be changed.`,
-      });
-    }
+    if (!isTimeout(e)) throw e;
+  }
+  const options = await loc.evaluate((el) => Array.from(el.options || []).map((o) => o.label || o.text)).catch(() => []);
+  const listed = options.length ? options.map((o) => `"${o}"`).join(', ') : 'no option';
+  const label = await byText.count() > 0;
+  if (!label && await byValue.count() === 0) {
     throw failure(this.page, `The select list "${selectName}" has no option "${option}".`, {
       found: listed,
       hint: 'name the option by its text or by its value, as the page writes it (the letter case counts). For a select list that takes several options, use: I additionally select',
+    });
+  }
+  try {
+    if (label) {
+      await loc.selectOption({ label: (await byText.first().evaluate((o) => o.label || o.text)) }, { timeout });
+    } else {
+      await loc.selectOption({ value: option }, { timeout });
+      const shown = await byValue.first().evaluate((o) => o.label || o.text).catch(() => '');
+      console.warn(`[webship-js] Selected "${option}" from "${selectName}" by its value; a person reads "${shown}". Name the option by its text to select it the way a person does.`);
+    }
+  } catch (e) {
+    throw failure(this.page, `Could not select "${option}" from "${selectName}".`, {
+      found: listed,
+      hint: `${humanize(e)}. A select list that is hidden or disabled cannot be changed.`,
     });
   }
 });

@@ -29,5 +29,34 @@
       <option value="blue">Blue</option>
     </select>
   </form>
+
+  <!-- Select lists whose label wraps them: the accessible name of each list takes in its selected option. -->
+  <form id="order-form">
+    <label>Pickup day
+      <select id="pickup-day" name="pickup">
+        <option value="fri">Friday</option>
+        <option value="sat">Saturday</option>
+      </select>
+    </label>
+    <label><span>Loaf size</span>
+      <select id="loaf-size" name="size">
+        <option value="s">Small</option>
+        <option value="l">Large</option>
+      </select>
+    </label>
+  </form>
+
+  <!-- A select list a request fills in 2.5 seconds after the press: later than the settle after a step. -->
+  <button type="button" id="load-towns">Load the towns</button>
+  <label for="town">Town</label>
+  <select id="town" name="town"><option value="">- Choose -</option></select>
+  <script>
+    document.getElementById('load-towns').addEventListener('click', function () {
+      setTimeout(function () {
+        var list = document.getElementById('town');
+        ['Haifa', 'Nablus', 'Jaffa'].forEach(function (name) { var o = document.createElement('option'); o.value = name.toLowerCase(); o.text = name; list.add(o); });
+      }, 2500);
+    });
+  </script>
 </body>
 </html>

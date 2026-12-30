@@ -29,3 +29,16 @@ Feature: Select an option from a select list named by its label, name or id
       And I select "Saab" from "Cars"
      Then the option "Blue" should be selected within the select element "#filters-colour"
       And the option "Saab" should be selected within the select element "#vehicle-list"
+
+  Scenario: A select list its label wraps
+    Given I am on "/select-by-label.html"
+     When I select "Saturday" from "Pickup day"
+      And I select "Large" from "Loaf size"
+     Then the option "Saturday" should be selected within the select element "#pickup-day"
+      And the option "Large" should be selected within the select element "#loaf-size"
+
+  Scenario: An option a request adds a moment after a press
+    Given I am on "/select-by-label.html"
+     When I press "Load the towns"
+      And I select "Nablus" from "Town"
+     Then the option "Nablus" should be selected within the select element "#town"
