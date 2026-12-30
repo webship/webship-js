@@ -1196,6 +1196,24 @@ function redactSecrets(text) {
 }
 
 /**
+ * When the document a page shows answered with an error status (a 404, a
+ * 500), the words that say so, for the Page line of a failure: a step after
+ * `When I go to` on a broken page then names the cause, not only the text it
+ * missed. Empty for a page that answered 2xx or 3xx, and once the address has
+ * moved on (a link, the History API).
+ *
+ * @param {import('playwright').Page} page
+ * @param {string} url - The page's address now.
+ * @returns {string}
+ */
+function errorStatusNote(page, url) {
+  const doc = page && page.__webshipDocument;
+  if (!doc || !(doc.status >= 400)) return '';
+  if (String(doc.url).split('#')[0] !== String(url).split('#')[0]) return '';
+  return ` (the page answered ${doc.status}${doc.statusText ? ` ${doc.statusText}` : ''})`;
+}
+
+/**
  * Build the failure of an assertion for a tester: what was looked for, what
  * was found, the address of the page and a hint. No call log, no stack.
  *
@@ -1212,7 +1230,7 @@ function failure(page, message, details) {
   if (info.found !== undefined && info.found !== null) lines.push(`  Found: ${info.found}`);
   let url = '';
   try { url = page.url(); } catch { /* the page is gone */ }
-  if (url) lines.push(`  Page: ${url}`);
+  if (url) lines.push(`  Page: ${url}${errorStatusNote(page, url)}`);
   if (info.hint) lines.push(`  Hint: ${info.hint}`);
   return friendly(lines.join('\n'));
 }
@@ -2169,6 +2187,18 @@ const NEW_PAGE_SETUPS = [];
 function onNewPage(setup) {
   if (typeof setup === 'function') NEW_PAGE_SETUPS.push(setup);
 }
+
+// The status of the document each page shows, for failure(): the response of
+// its last main-frame navigation.
+onNewPage((world, page) => {
+  page.on('response', (resp) => {
+    try {
+      if (resp.request().isNavigationRequest() && resp.frame() === page.mainFrame()) {
+        page.__webshipDocument = { url: resp.url(), status: resp.status(), statusText: resp.statusText() };
+      }
+    } catch { /* the page is closing */ }
+  });
+});
 
 class PlaywrightWorld extends World {
   constructor(options) {

@@ -149,6 +149,15 @@ The text, element, link, CSS and response assertions and the targeted waits fail
       Hint: check the spelling and the letter case; the step reads the visible text of the page.
 ```
 
+When the page answered with an error status (a 404, a 500), the `Page:` line says so. A navigation step opens such a page without failing (a test may check an error page on purpose), so the step after it names the cause:
+
+```
+✖ Then I should see "Welcome"
+    The text "Welcome" was not found on the page after 5 seconds.
+      Page: http://localhost:8080/admin/report (the page answered 500 Internal Server Error)
+      Hint: check the spelling; letter case is ignored and the text of hidden elements counts. …
+```
+
 `tests/must-fail/` holds scenarios that must fail, each with the message it must fail with (`Fails with: …` in its description). `npm run test:must-fail` runs them against the `examples/` pages and checks the message, the page and the hint; CI runs it before the suite. A step whose failure message changes gets its must-fail scenario updated in the same change.
 
 ## Common diagnoses
