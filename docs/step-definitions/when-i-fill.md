@@ -18,6 +18,8 @@
 
 Each variant supports different approaches to locating form elements—whether by label text, CSS selectors, or HTML attributes—and accommodates both single-field and multi-field input scenarios.
 
+`I fill in "field" with "value"` looks for the field by its exact label, then its placeholder, then its `name`. A field drawn a moment later (a modal, a client-rendered form) is waited for, up to the lookup length (`worldParameters.timeouts.lookup`, 5 seconds by default). A hidden copy is passed over: a label or a placeholder that also names a field in a closed dialog fills the visible one, and of several fields with one name (a closed search flyout and the page's own box, both `q`) the first visible one is filled. When nothing has that label, placeholder or name, the step fails after the lookup length: `Could not find a field for "Middle name" after 5 seconds.`
+
 A field that is hidden, disabled or read-only cannot be filled: the step fails within 5 seconds and says which of the three it is (`The field "Hidden note" is on the page but hidden, so it cannot be filled.`), with the page and a hint; a field named by attribute that is not on the page fails within 5 seconds too.
 
 An empty value empties the field in every form of the step: `When I fill in "Title" with ""`, `When I fill in "" for "Title"`, `When I fill in "#title" with "" by attr`, or an empty cell in the table of `I fill in the following:`.

@@ -64,3 +64,8 @@ Feature: Fill steps that must fail, and what they say
       """
       Some words
       """
+
+  Scenario: A field nothing names
+    Fails with: Could not find a field for "Middle name" after 5 seconds.
+    Given I am on "/fill-late-and-named.html"
+    When I fill in "Middle name" with "Lee"

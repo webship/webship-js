@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>A form drawn late, and fields that share a name</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    label { display: block; margin-top: 12px; }
+    #flyout { display: none; }
+  </style>
+</head>
+<body>
+  <h1>A form drawn late, and fields that share a name</h1>
+
+  <!-- The form is drawn 2.5 seconds after the press: later than the settle after a step. -->
+  <button type="button" id="open">Open the form</button>
+  <div id="slot"></div>
+
+  <!-- A closed search flyout keeps its own field named q before the page's visible one. -->
+  <div id="flyout"><input id="flyout-q" name="q" type="search"></div>
+  <form id="search" action="#">
+    <label for="page-q">Search the site</label>
+    <input id="page-q" name="q" type="search">
+  </form>
+
+  <script>
+    document.getElementById('open').addEventListener('click', function () {
+      setTimeout(function () {
+        document.getElementById('slot').innerHTML =
+          '<form id="sign-up"><label for="first-name">First name</label><input id="first-name" name="first_name" type="text"></form>';
+      }, 2500);
+    });
+  </script>
+</body>
+</html>
