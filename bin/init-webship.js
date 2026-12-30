@@ -71,7 +71,7 @@ module.exports = {
       // kind), in ms: lookup for an element a step is about to act on,
       // step for what a step waits to see, page for a page to load. The
       // built-in steps read them too. Each is kept 5 s below the step timeout. Env: WEBSHIP_WAIT_LOOKUP,
-      // WEBSHIP_WAIT_STEP, WEBSHIP_WAIT_PAGE. `settle` is the settle after a step that changes
+      // WEBSHIP_WAIT_STEP, WEBSHIP_WAIT_PAGE. settle is the settle after a step that changes
       // the page (WEBSHIP_WAIT_SETTLE).
       timeouts: {
         lookup: 5000,
