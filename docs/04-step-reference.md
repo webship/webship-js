@@ -342,6 +342,20 @@ When I fill in "[relative:+1 day#YYYY-MM-DD]" for "Birth date"
 
 OFFSET examples: `now`, `+1 day`, `-2 hours`, `+1 week`, `next monday`, `last friday`. FORMAT tokens: `YYYY MM DD HH mm ss`.
 
+A date token is resolved in each step, from the time the step starts: `[relative:now]` is a Unix time in seconds, so it is not a unique value.
+
+## The unique value of a scenario
+
+Use `[unique]` anywhere in a step argument (the step text, a doc string, a table cell) for a value no other scenario has:
+
+```gherkin
+When I fill in "Email" with "tester-[unique]@example.com"
+ And I press "Register"
+Then I should see "tester-[unique]@example.com"
+```
+
+The value is the same in every step of the scenario and another one in the next scenario, in another worker of a `--parallel` run, on another CI shard and in a retry. It is lower-case letters and digits (the time in ms, the worker and three random characters, in base 36), so it fits an e-mail address, a user name or a URL. A project's own step or an `After` hook that removes what the scenario made reads the same value with `uniqueValue(this)` from `webship.js`.
+
 ## Per-file step index
 
 This index lists every public step grouped by source file, with one Gherkin example per step. It is generated from the JSDoc above each step definition. For 5+ examples per step, see the JSDoc in the source file directly.

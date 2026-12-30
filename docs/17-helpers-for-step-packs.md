@@ -38,6 +38,7 @@ against the example pages of this repo (`npm run test:helpers-example`, with
 | [`chooseOption(page, input, value, options)`](#chooseoption) | Pick from an autocomplete, a combobox or a popover list. |
 | [`resolveUser(world, handle)`](#resolveuser) | An account of `worldParameters.users`, by its handle. |
 | [`readRows(locator, options)`](#readrows) | Read a table or a grid as rows of named cells. |
+| [`uniqueValue(world)`](#uniquevalue) | The scenario's unique value, the one its `[unique]` tokens give. |
 
 ## waitBudget
 
@@ -398,3 +399,21 @@ await readRows(page.locator('#transactions'), { by: 'testid', row: '[data-testid
 
 For a text in a row, the built-in `I should see "…" in the "…" row` reads
 the page as it is; `readRows` is for a pack step that compares cells.
+
+## uniqueValue
+
+```js
+uniqueValue(world) // → 'mjq4z1k82x7f'
+```
+
+The value the scenario's `[unique]` tokens are replaced by: made on the first
+call, then the same for the whole scenario; another one in the next scenario,
+in another worker of a `--parallel` run and in a retry. Lower-case letters
+and digits. A pack step that makes data with it, or an `After` hook that
+removes that data, reads the same value as the scenario's steps:
+
+```js
+After(async function () {
+  await sendRequest(this, { method: 'DELETE', url: `/api/users/tester-${uniqueValue(this)}`, session: true });
+});
+```

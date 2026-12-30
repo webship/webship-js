@@ -5,6 +5,7 @@ const playwright = require('playwright');
 const playwrightConfig = require(require('path').join(process.cwd(), 'playwright.config'));
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 
 // ---------------------------------------------------------------------------
 // Output filter — strip noisy `✔ Before # ...` / `✔ After # ...` hook lines
@@ -835,30 +836,102 @@ function resolveRelativeDate(value, nowMs) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// The unique value of a scenario
+//
+// `[unique]` in a step argument is replaced by one value per scenario: the
+// same in every step of the scenario, another one in the next scenario, in
+// another worker of a --parallel run and in a retry. Use it where a value must
+// not collide with one an earlier run or another worker made:
+//
+//   When I fill in "Email" with "tester-[unique]@example.com"
+//   Then I should see "tester-[unique]@example.com"
+//
+// The value is lower-case letters and digits (it fits an e-mail address, a
+// user name, a URL): the time in ms, the worker of a --parallel run and
+// three random characters, in base 36.
+// ---------------------------------------------------------------------------
+
+const UNIQUE_TOKEN = '[unique]';
+
+/**
+ * The unique value of the scenario a World runs: made on the first call,
+ * then the same for the rest of the scenario. A step pack's own step (or an
+ * After hook that removes what the scenario made) reads the value the
+ * `[unique]` token gave the scenario's steps.
+ *
+ * @param {WebshipWorld} world - The World of the scenario.
+ * @returns {string} Lower-case letters and digits.
+ */
+function uniqueValue(world) {
+  if (world && typeof world.__webshipUnique === 'string') return world.__webshipUnique;
+  const worker = Number.parseInt(process.env.CUCUMBER_WORKER_ID, 10);
+  const value = Date.now().toString(36) +
+    (Number.isFinite(worker) && worker >= 0 ? worker.toString(36) : '') +
+    crypto.randomBytes(4).readUInt32BE(0).toString(36).slice(-3).padStart(3, '0');
+  if (world) world.__webshipUnique = value;
+  return value;
+}
+
+/**
+ * Resolve the tokens of a step argument: `[relative:…]` dates and the
+ * scenario's `[unique]` value.
+ *
+ * @param {string} value
+ * @param {WebshipWorld} [world]
+ * @returns {string}
+ */
+function resolveTokens(value, world) {
+  if (typeof value !== 'string') return value;
+  let out = resolveRelativeDate(value);
+  if (out.includes(UNIQUE_TOKEN)) out = out.split(UNIQUE_TOKEN).join(uniqueValue(world));
+  return out;
+}
+
+// The words of a step as the feature file wrote them, before its tokens were
+// resolved: a retried scenario runs the same step objects again, and resolves
+// its tokens anew from these (a new [unique] value, the dates of now).
+const AS_WRITTEN = new WeakMap();
+
+function hasToken(value) {
+  return typeof value === 'string' && (value.includes('[relative:') || value.includes(UNIQUE_TOKEN));
+}
+
+/**
+ * Resolve the tokens of one part of a step (its text, its doc string, a cell),
+ * always from the words as written.
+ *
+ * @param {Object} holder - The object that carries the text.
+ * @param {string} key    - The key of the text in it.
+ * @param {WebshipWorld} world
+ */
+function resolveIn(holder, key, world) {
+  if (!holder || typeof holder[key] !== 'string') return;
+  let written = AS_WRITTEN.get(holder);
+  if (written === undefined) {
+    if (!hasToken(holder[key])) return;
+    written = holder[key];
+    AS_WRITTEN.set(holder, written);
+  }
+  holder[key] = resolveTokens(written, world);
+}
+
 // BeforeStep hook — transform every string argument (and DataTable cells)
 // in the current pickle step before the step definition runs.
 BeforeStep(function (scope) {
   const step = scope && scope.pickleStep;
   if (!step) return;
 
-  if (typeof step.text === 'string' && step.text.includes('[relative:')) {
-    step.text = resolveRelativeDate(step.text);
-  }
+  resolveIn(step, 'text', this);
 
   if (!step.argument) return;
 
-  if (step.argument.docString && typeof step.argument.docString.content === 'string') {
-    step.argument.docString.content = resolveRelativeDate(step.argument.docString.content);
-  }
+  if (step.argument.docString) resolveIn(step.argument.docString, 'content', this);
 
   if (step.argument.dataTable && Array.isArray(step.argument.dataTable.rows)) {
     for (const row of step.argument.dataTable.rows) {
       if (!row || !Array.isArray(row.cells)) continue;
-      for (const cell of row.cells) {
-        if (cell && typeof cell.value === 'string') {
-          cell.value = resolveRelativeDate(cell.value);
-        }
-      }
+      for (const cell of row.cells) resolveIn(cell, 'value', this);
     }
   }
 });
@@ -1810,6 +1883,7 @@ module.exports = {
   resolveAssetFile,
   pad,
   resolveRelativeDate,
+  uniqueValue,
   parseRelativeOffset,
   formatRelativeDate,
   friendly,

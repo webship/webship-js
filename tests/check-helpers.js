@@ -85,6 +85,33 @@ function world(page, parameters) {
 }
 
 // ---------------------------------------------------------------------------
+// uniqueValue, the [unique] token
+// ---------------------------------------------------------------------------
+
+test('uniqueValue: one value per World, another for the next one, lower-case letters and digits', async () => {
+  const a = world(null);
+  const b = world(null);
+  const first = helpers.uniqueValue(a);
+  assert.match(first, /^[a-z0-9]{10,}$/);
+  assert.strictEqual(helpers.uniqueValue(a), first);
+  assert.notStrictEqual(helpers.uniqueValue(b), first);
+});
+
+test('uniqueValue: the worker of a --parallel run is part of the value', async () => {
+  const saved = process.env.CUCUMBER_WORKER_ID;
+  try {
+    process.env.CUCUMBER_WORKER_ID = '7';
+    const w7 = helpers.uniqueValue(world(null));
+    process.env.CUCUMBER_WORKER_ID = '8';
+    const w8 = helpers.uniqueValue(world(null));
+    assert.strictEqual(w7.length, w8.length);
+    assert.notStrictEqual(w7, w8);
+  } finally {
+    if (saved === undefined) delete process.env.CUCUMBER_WORKER_ID; else process.env.CUCUMBER_WORKER_ID = saved;
+  }
+});
+
+// ---------------------------------------------------------------------------
 // waitBudget (#769)
 // ---------------------------------------------------------------------------
 
