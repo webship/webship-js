@@ -97,6 +97,10 @@ Then eventually I should see "Done"
 Then eventually I should see "Done" within 10 seconds
 ```
 
+`When I wait for AJAX to finish` waits for the requests: it ends when the page is quiet, or once no fetch or XHR has been in flight for the settle length (`timeouts.settle`, 1.5 s by default), whatever the page keeps drawing. A save that shows a message which counts down and closes itself ("Product created", gone after 5 seconds) leaves that message for the next step to check. A request that a short timer starts after the action is still waited for. `When I wait until the page is loaded` waits for the page to be quiet in full, timers and drawing included.
+
+A helper of a pack gets the same wait with `smartSettle(page, waitBudget(this, 'step'), { requestsIdleFor: waitBudget(this, 'settle') })`.
+
 ## Auto-settle after actions
 
 After every state-changing step, webship-js silently runs `smartSettle(page, settle)`, where `settle` is `worldParameters.timeouts.settle` (env `WEBSHIP_WAIT_SETTLE`, 1500 ms by default). A page whose action ends in a request or a timer of more than 1.5 s can be given more there, for the whole run, instead of a wait in a step. Tests do not need an explicit wait between an action and its follow-up assertion in the typical case. Disable per-run with `WEBSHIP_AUTO_SETTLE=off`.

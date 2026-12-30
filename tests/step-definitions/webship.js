@@ -181,13 +181,24 @@ async function pollPage(page, probe, arg, timeout, interval) {
  *
  * Returns within `timeout` ms even when nothing on the page ever settles.
  *
+ * With `options.requestsIdleFor` (ms), the settle waits for the requests
+ * alone: once no fetch or XHR has been in flight for that long (counted from
+ * the end of the last one, and at least from the start of the settle, so a
+ * request a short timer starts is still waited for), it ends, even while the
+ * page keeps drawing (a message that counts down and closes itself) or a
+ * timer is pending. A page that goes quiet sooner ends it sooner, as always.
+ *
  * @param {import('playwright').Page} page    - Page being probed.
  * @param {number} [timeout]                  - Total budget in ms; default waitBudget(undefined, 'step') (10 s).
+ * @param {Object} [options]
+ * @param {number} [options.requestsIdleFor]  - End once no request has been in flight for this long (ms).
  * @returns {Promise<void>}
  */
-async function smartSettle(page, timeout) {
+async function smartSettle(page, timeout, options) {
   const total = typeof timeout === 'number' && timeout > 0 ? timeout : waitBudget(undefined, 'step');
-  const deadline = Date.now() + total;
+  const idleFor = options && options.requestsIdleFor > 0 ? options.requestsIdleFor : 0;
+  const started = Date.now();
+  const deadline = started + total;
 
   // Milliseconds left in the budget. Never handed to Playwright directly: a
   // zero there means "no timeout", not "return immediately".
@@ -209,9 +220,10 @@ async function smartSettle(page, timeout) {
   if (!await stage(0.5, (t) => page.waitForLoadState('networkidle', { timeout: t }))) return;
   // The deadline in the page's time: the page compares it with the due times
   // of its timers (pageClockOffset).
+  const offset = await pageClockOffset(page);
   await stage(1, async (t) => pollPage(
     page,
-    ({ quietMs, until }) => {
+    ({ quietMs, until, idleFor, since }) => {
       const ajax = window.__webshipAjaxCount;
       const last = window.__webshipLastMutation;
       const now = typeof window.__webshipNow === 'function' ? window.__webshipNow() : Date.now();
@@ -222,11 +234,15 @@ async function smartSettle(page, timeout) {
       // when it moves; the ones the probes count are the clock's own.
       const fakeClock = !!(window.Date && window.Date.isFake);
       if (typeof ajax === 'number' && ajax > 0) return false;
+      if (idleFor > 0) {
+        const idle = typeof window.__webshipAjaxIdleSince === 'number' ? window.__webshipAjaxIdleSince : 0;
+        if (now - Math.max(idle, since) >= idleFor) return true;
+      }
       if (!fakeClock && typeof timers === 'number' && timers > 0) return false;
       if (typeof last === 'number' && now - last < quietMs) return false;
       return true;
     },
-    { quietMs: 250, until: deadline + await pageClockOffset(page) },
+    { quietMs: 250, until: deadline + offset, idleFor, since: started + offset },
     t
   ));
 }
@@ -2089,6 +2105,9 @@ function smartWaitProbes() {
   const realNow = Date.now.bind(Date);
   window.__webshipNow = realNow;
   window.__webshipAjaxCount = 0;
+  // When the last request in flight ended (real time): a wait for the
+  // requests alone ends a while after it, whatever the page draws meanwhile.
+  window.__webshipAjaxIdleSince = realNow();
   window.__webshipPendingTimers = 0;
   window.__webshipLastMutation = realNow();
 
@@ -2098,7 +2117,7 @@ function smartWaitProbes() {
     window.fetch = function (...args) {
       window.__webshipAjaxCount++;
       const p = origFetch.apply(this, args);
-      const settle = () => { window.__webshipAjaxCount--; };
+      const settle = () => { if (--window.__webshipAjaxCount <= 0) window.__webshipAjaxIdleSince = realNow(); };
       p.then(settle, settle);
       return p;
     };
@@ -2110,7 +2129,7 @@ function smartWaitProbes() {
     const origSend = XHR.prototype.send;
     XHR.prototype.send = function (...args) {
       window.__webshipAjaxCount++;
-      const settle = () => { window.__webshipAjaxCount--; };
+      const settle = () => { if (--window.__webshipAjaxCount <= 0) window.__webshipAjaxIdleSince = realNow(); };
       this.addEventListener('loadend', settle, { once: true });
       return origSend.apply(this, args);
     };

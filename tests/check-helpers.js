@@ -130,6 +130,33 @@ test('failure: a page that answered 200, or an address the History API moved on,
 });
 
 // ---------------------------------------------------------------------------
+// smartSettle with requestsIdleFor (the AJAX wait)
+// ---------------------------------------------------------------------------
+
+test('smartSettle requestsIdleFor: ends with the requests while a message keeps counting down', async (page, base) => {
+  await page.goto(`${base}/ajax-toast.html`);
+  await page.click('#save');
+  await page.locator('.toast').waitFor({ state: 'attached', timeout: helpers.waitBudget(world(null), 'lookup') });
+  const started = Date.now();
+  await helpers.smartSettle(page, 10000, { requestsIdleFor: 1500 });
+  const took = Date.now() - started;
+  assert.ok(took < 3500, `it waited ${took} ms, past the message's redraws`);
+  assert.strictEqual(await page.locator('.toast').count(), 1, 'the message is gone: the settle waited for it to close');
+});
+
+test('smartSettle requestsIdleFor: still waits for a request a short timer starts', async (page, base) => {
+  await page.route('**/ajax-toast.html?stock=1', async (route) => {
+    const answer = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 2000)); // the slow server of the test
+    await route.fulfill({ response: answer });
+  });
+  await page.goto(`${base}/ajax-toast.html`);
+  await page.click('#load');
+  await helpers.smartSettle(page, 10000, { requestsIdleFor: 1500 });
+  assert.strictEqual(await page.locator('#stock').textContent(), '12 loaves in stock');
+});
+
+// ---------------------------------------------------------------------------
 // waitBudget (#769)
 // ---------------------------------------------------------------------------
 
