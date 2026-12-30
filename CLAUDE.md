@@ -152,7 +152,7 @@ Everything shared lives here; every `*.steps.js` does
   the modal probes (`getModalSelector`, `getModalLocator`,
   `waitForModalState`, `findVisibleModal`, `isAnyModalVisible`), the date
   helpers (`resolveRelativeDate`, `parseRelativeOffset`,
-  `formatRelativeDate`), and the error builders (`friendly`, `humanize`).
+  `formatRelativeDate`), `uniqueValue` (the scenario's `[unique]` token), and the error builders (`friendly`, `humanize`).
 * **Helpers for step packs** (exported, `docs/17-helpers-for-step-packs.md`):
   what a pack's own steps wait, click, type and read with — `waitBudget`
   (the configured wait lengths of `worldParameters.timeouts`, which the

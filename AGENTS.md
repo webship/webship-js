@@ -117,8 +117,8 @@ helpers (`smartSettle`, `waitForPageLoad`, `buildSelector`, `gotoUrl`,
 `fillField`, `getLocatorText`, `pad`, the modal probes
 `getModalSelector` / `getModalLocator` / `waitForModalState` /
 `findVisibleModal` / `isAnyModalVisible`, the date helpers
-`resolveRelativeDate` / `parseRelativeOffset` / `formatRelativeDate`, and
-the error builders `friendly` / `humanize`) and the helpers for step
+`resolveRelativeDate` / `parseRelativeOffset` / `formatRelativeDate`,
+`uniqueValue` (the scenario's `[unique]` token), and the error builders `friendly` / `humanize`) and the helpers for step
 packs (`waitBudget`, `eventually`, `readUntil`, `waitOut`, `OWN_LENGTH`,
 `withinTimeLimit`, `clickLocator`, `ifShown`, `typeLocator`, `chooseOption`, `resolveUser`, `readRows`; see `docs/17-helpers-for-step-packs.md`, unit tests
 in `npm run test:helpers`, example project in `tests/helpers-example/`).
