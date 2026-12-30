@@ -7,7 +7,9 @@
 // web-first matcher without "within N seconds" and a checkbox step give up
 // after 1 second and say so; with WEBSHIP_WAIT_STEP at 14 seconds, "I wait
 // for ... to appear" waits for an element that shows after 11 seconds, past
-// the 10 seconds of the default.
+// the 10 seconds of the default; with worldParameters.minWaitTime.page (the
+// settle of a navigation, a pacing value) at 1 ms, the navigation steps still
+// open the page: they wait for it with the page length, not the pacing value.
 //
 // The pages are data: URLs: no server is needed.
 //
@@ -41,6 +43,7 @@ const scenarios = [
   ['A text assertion gives up after the lookup length', 'Given a quiet page\n    Then I should see "Never there"', 'failed', 0.8, 3.5, 'was not found on the page after 1 second'],
   ['A web-first matcher without a length gives up after the lookup length', 'Given a quiet page\n    Then "#never" should be visible', 'failed', 0.8, 3.5, 'Expected "#never" to be visible'],
   ['A checkbox step gives up after the lookup length', 'Given a quiet page\n    When I check the checkbox "Never there"', 'failed', 0.8, 3.5, 'was found after 1 second'],
+  ['A navigation waits for the page with the page length, not the pacing value', 'When I go to the homepage\n    And I am on the homepage\n    And I am an anonymous user\n    Then I should see "Home page"', 'passed', 0, 3.5, null],
   ['A wait for an element waits for the step length', 'Given a page whose element shows after 11 seconds\n    When I wait for "#late" to appear', 'passed', 10.5, 14.5, null],
 ];
 fs.writeFileSync(feature, ['Feature: Built-in steps wait for the configured lengths', ''].concat(
@@ -50,6 +53,8 @@ fs.writeFileSync(feature, ['Feature: Built-in steps wait for the configured leng
 const base = require(path.join(ROOT, 'cucumber.js')).default;
 const world = JSON.parse(JSON.stringify(base.worldParameters));
 world.timeouts = Object.assign({}, world.timeouts, { lookup: 1000 });
+world.minWaitTime = Object.assign({}, world.minWaitTime, { page: 1 });
+world.launchUrl = 'data:text/html,' + encodeURIComponent('<p>Home page</p>');
 fs.writeFileSync(config, 'module.exports = { default: ' + JSON.stringify({
   requireModule: base.requireModule,
   require: base.require.concat([steps]),
@@ -89,7 +94,9 @@ if (!fs.existsSync(report) || !fs.readFileSync(report, 'utf8').trim()) {
     const message = String(result.error_message || '');
     const took = (result.duration || 0) / 1e9;
     if (result.status !== status) {
-      problems.push(`"${name}": the step ${result.status}, it must have ${status}${message ? `: ${message.split('\n')[0]}` : ''}.`);
+      const earlier = visible.find((s) => s.result && s.result.status === 'failed');
+      const why = message || String((earlier && earlier.result.error_message) || '');
+      problems.push(`"${name}": the step ${result.status}, it must have ${status}${why ? `: ${why.split('\n')[0]}` : ''}.`);
       continue;
     }
     if (took < shortest || took > longest) problems.push(`"${name}": the step ended after ${took.toFixed(1)} s; it must end after ${shortest} to ${longest} s.`);

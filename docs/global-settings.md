@@ -70,7 +70,7 @@ default below.
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `page` | `3000` | Per-navigation budget for `smartSettle`. Bump for slow CI. |
+| `page` | `3000` | The settle after a navigation step (`When I go to`, the homepage steps, `I am an anonymous user`): how long it waits for the page to go quiet. It is not a wait for the page itself: the steps wait for the page to load with `timeouts.page`. `0` settles for `timeouts.step`. |
 | `before_scenario` | `0` | Forces a fixed delay before each Scenario. Default off — BBR auto-settle replaces it. |
 | `after_scenario` | `0` | Same, after Scenario ends. |
 | `before_step` | `0` | Per-step sleep. Use only for visual debugging. |
