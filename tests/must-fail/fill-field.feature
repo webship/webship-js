@@ -69,3 +69,13 @@ Feature: Fill steps that must fail, and what they say
     Fails with: Could not find a field for "Middle name" after 5 seconds.
     Given I am on "/fill-late-and-named.html"
     When I fill in "Middle name" with "Lee"
+
+  Scenario: A form nothing names
+    Fails with: Could not fill in "Email address": no visible form is named "Sign Up".
+    Given I am on "/two-forms.html"
+    When I fill in "Email address" with "sam@example.com" in the "Sign Up" form
+
+  Scenario: A field that is not in the form named
+    Fails with: Could not find a field for "Password" in the "Newsletter" form after 5 seconds.
+    Given I am on "/two-forms.html"
+    When I fill in "Password" with "s3cret-pass" in the "Newsletter" form

@@ -567,6 +567,7 @@ This index lists every public step grouped by source file, with one Gherkin exam
 ### form.steps.js
 
 - *^(I |we )*fill in "([^"]*)?" with "([^"]*)?"$*  ·  Example: `When I fill in "Username" with "John Smith"`
+- *^(I |we )*fill in "([^"]*)?" with "([^"]*)?" in( the)* "([^"]*)?" form$*  ·  Example: `When I fill in "Email address" with "jane@example.com" in the "Register" form`
 - *^(I |we )*fill in "([^"]*)?" with "([^"]*)?" by( its)*(?: "([^"]*)?")* (attribute|attr)$*  ·  Example: `When I fill in "#uname" with "John Smith" by attr`
 - *^(I |we )*fill in "([^"]*)?" with:$*  ·  Example: `When I fill in "Username" with:`
 - *^(I |we )*fill in "([^"]*)?" with: by( its)*(?: "([^"]*)?")* (attribute|attr)$*  ·  Example: `When I fill in "#uname" with: by attr`

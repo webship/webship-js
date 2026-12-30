@@ -2,7 +2,7 @@
 
 Webship-js is a BDD-first browser-automation harness built on Playwright + Cucumber-js. Feature files in plain Gherkin; selectors that survive redesigns; smart waits that never sleep.
 
-**439 built-in steps** across **36 step files**. **580 example scenarios / 2,868 step executions** in the bundled suite, all green in the CI run on Chromium.
+**440 built-in steps** across **36 step files**. **580 example scenarios / 2,868 step executions** in the bundled suite, all green in the CI run on Chromium.
 
 ## Reading order
 
@@ -87,7 +87,7 @@ webship-js/
 │       ├── element.steps.js            (20)   # focus / scroll-to / dispatch / count / position
 │       ├── field.steps.js              (37)   # field state, checkbox, radio, select-list
 │       ├── file-download.steps.js       (8)   # capture + assert filename / mime / path
-│       ├── form.steps.js               (13)   # fill / select / check / uncheck / radio
+│       ├── form.steps.js               (14)   # fill / select / check / uncheck / radio
 │       ├── iframe.steps.js             (10)   # frameLocator switch + scoped click / fill / assert
 │       ├── input.steps.js               (9)   # hover / drag / dbl / right-click / tap / viewport
 │       ├── javascript.steps.js          (5)   # JS error tracker + assertion (warn / fail / off) + clear
