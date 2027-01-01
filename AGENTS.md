@@ -148,3 +148,8 @@ source of truth. That path does not exist here — translate it to
 `tests/step-definitions/`, `docs/`, `bin/`. Running one of them
 unmodified inside this repository reads the published copy from GitHub,
 not the working tree. See `CLAUDE.md` §11.
+
+The current agents and skills ship as the webship-js Claude Code plugin
+(github.com/webship/webship-js-claude-plugin); see "The webship-js Claude
+Code plugin" in `docs/12-ai-agent-guide.md` for the install lines and
+which skill each task goes through.

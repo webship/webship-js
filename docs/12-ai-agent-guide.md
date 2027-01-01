@@ -338,6 +338,51 @@ Master the loop.
 
 ---
 
+## The webship-js Claude Code plugin
+
+The [webship-js Claude Code plugin](https://github.com/webship/webship-js-claude-plugin)
+gives Claude the webship-js way of testing. Install it from its
+marketplace:
+
+```bash
+claude plugin marketplace add webship/webship-js-claude-plugin
+claude plugin install webship-js@webship
+```
+
+It bundles:
+
+* **4 agents**: `webship-js-tester` (writes, runs and fixes features),
+  `webship-js-step-author` (custom steps and step packs),
+  `webship-js-debugger` (red and flaky runs), `webship-js-release-gate`
+  (go or hold for a release).
+* **7 task skills**: `webship-js-init`, `webship-js-create`,
+  `webship-js-run`, `webship-js-debug`, `webship-js-custom-step`,
+  `webship-js-audit`, `webship-js-steps`.
+* **An expert skill**, `automated-functional-testing`, with the steps
+  standard in `references/steps-and-packs.md`.
+* **4 knowledge skills**: `webship-js-docs` (these docs and the phrase of
+  every built-in step), `webship-js-step-packs` (every
+  `@webship-js/*-steps` pack and its phrases),
+  `automated-functional-testing-recipes` and `the-art-of-releasing` (the
+  books' indexes, chapters read on demand).
+* **An MCP server** with tools that set up a project, write features and
+  steps, run the suite, a tag or one feature, and list the failures with
+  their screenshots and failure pages. `webshipjs_create_custom_step`
+  adds a step to `tests/step-definitions/custom.js`, or replaces or
+  removes one (`mode` `replace` or `remove`, with `match`, a phrase the
+  step handles).
+
+Each task goes through its own skills:
+
+| Task | Goes through |
+| --- | --- |
+| Write or change a feature | `webship-js-docs` (the docs), `webship-js-steps` and `webship-js-step-packs` (the step phrases), `automated-functional-testing-recipes` (the recipe) |
+| A red or flaky run | `webship-js-debug` (or the `webship-js-debugger` agent) |
+| A custom step | `webship-js-custom-step` and the steps standard (or the `webship-js-step-author` agent) |
+| A release | the gates of `the-art-of-releasing` (or the `webship-js-release-gate` agent) |
+
+---
+
 ## Source
 
 This page summarises the v1.0.30 edition of the book (then titled
