@@ -538,38 +538,38 @@ When the user gives an ambiguous task, ASK before guessing. Specifically:
 - "Should I update docs?" — yes, in the same change. See §3.4.
 - "Should I bump the version + zip?" — only when the user says "backup".
 
-## 11. Local AI agents & skills that drive webship-js
+## 11. AI agents & skills that drive webship-js
 
-Seven local Claude Code definitions target webship-js. They are **not**
-part of this repo (`.gitignore` excludes `.claude`) — they are authored in
-the workspace repos and installed into `~/.claude/`:
+The Claude Code agents and skills for webship-js are **not** part of this
+repo (`.gitignore` excludes `.claude`). They ship in two places:
 
-| Source of truth | Installed to | Sync |
+| Where | What | Install |
 | --- | --- | --- |
-| `~/workspace/agents/*.md` | `~/.claude/agents/` | `agents/cmd-tool-sync-agents.sh --install` (also mirrors the shared `webship/ai-agents` repo) |
-| `~/workspace/skills/<name>/SKILL.md` | `~/.claude/skills/` | `skills/cmd-tool-sync-skills.sh` |
+| [webship/webship-js-claude-plugin](https://github.com/webship/webship-js-claude-plugin) | The Claude Code plugin: the agents, the skills, the knowledge skills (these docs, every step and step pack, the two books) and an MCP server with eight tools | `claude plugin marketplace add webship/webship-js-claude-plugin`, then `claude plugin install webship-js@webship` |
+| [webship/ai-agents](https://github.com/webship/ai-agents) | The same agents and task skills as plain files, for a `.claude/` folder | copy `.claude/agents/` and `.claude/skills/` |
 
 ### Agents
 
-| Agent | Model | Scope |
-| --- | --- | --- |
-| `agent-webship-js` | opus | The full specialist. Scaffold (Node.js or DDEV) → author `.feature` files → write custom steps → run → debug → HTML/PDF report. Carries a distilled copy of the whole step catalog, the BBR/selector/tag sections, the 20-recipe cookbook, project learnings, and recipes AI-1…AI-5. Use for anything non-trivial. |
-| `webship-ai-agent` | sonnet | The loop-until-green worker for a consumer project: read available steps → write/fix scenarios → run → fix root cause → iterate to zero failures. Lighter, autonomous, Drupal/DDEV-flavoured (`NN-NN-NN-name.feature`, `https://<project>.ddev.site`). |
+| Agent | Scope |
+| --- | --- |
+| `webship-js-tester` (`agent-webship-js`, `webship-ai-agent` in webship/ai-agents) | Writes, runs and fixes features: finds the real phrases, runs only what changed, reads the failure pages. |
+| `webship-js-step-author` | Custom steps and step packs, with the webship-js helpers and waits from configuration. |
+| `webship-js-debugger` | Red and flaky runs: triage into product bug, test bug, undefined step, environment or flaky. |
+| `webship-js-release-gate` | Go or hold for a release, from the test results and the release gates. |
 
-### Skills (slash commands)
+### Skills
 
 | Skill | Does |
 | --- | --- |
-| `/webship-js-init` | Scaffold a test project for a URL, or `--ddev` for the `ddev-webship-js` add-on. Idempotent; never clobbers `cucumber.js` without `--force`. |
-| `/webship-js-create` | Author `tests/features/<page>--<category>.feature` for a page or flow — desktop + mobile, web-first assertions, named selectors, tags. |
-| `/webship-js-run` | Run the suite (tag expression or feature path), generate HTML/PDF, and return a root-cause summary per failure. |
-| `/webship-js-audit` | Lint features + custom steps against the documented anti-patterns — sleep-driven waits, god scenarios, brittle selectors, implementation testing, premature custom steps, leaked module state. Output is `file:line — severity — pattern — fix`. |
-| `/webship-js-steps` | Step catalog reference, filterable by category. |
-
-`barmoog-webship-js-{init,create,run,audit,steps}` are the same five skills
-hard-targeted at a Barmoog Odoo 18.0 instance. Don't edit them for
-webship-js changes — fix the `webship-js-*` originals and let the Barmoog
-copies be re-derived.
+| `webship-js-init` | Set up a test project for a site. |
+| `webship-js-create` | Write features for a page or flow with real phrases, no fixed waits. |
+| `webship-js-run` | Run the suite, a tag or a feature; report the failures with their failure pages. |
+| `webship-js-debug` | Diagnose a red or flaky scenario. |
+| `webship-js-custom-step` | Write, change or remove a custom step. |
+| `webship-js-audit` | Review features and custom steps against the anti-patterns. |
+| `webship-js-steps` | Find a step by category or words. |
+| `automated-functional-testing` | The practice: scenarios, steps, waits, selectors, CI, triage, release gates; cites the recipes. |
+| `webship-js-docs`, `webship-js-step-packs`, `automated-functional-testing-recipes`, `the-art-of-releasing` | The knowledge (plugin only): these docs and every step, the packs, the two books' indexes. |
 
 ### What this means when working *inside* this repo
 
