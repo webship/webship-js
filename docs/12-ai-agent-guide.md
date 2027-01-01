@@ -387,9 +387,11 @@ Each task goes through its own skills:
 
 This page summarises the v1.0.30 edition of the book (then titled
 *Webship-js-Recipes*): chapters 1, 7, 21, 24, 26, 29, 30, 31, 33, 34, 35
-plus appendices. The book, *Automated Functional Testing Recipes*, ships
-in Markdown with the webship-js AI agent
-([webship/webship-js-ai-agent](https://github.com/webship/webship-js-ai-agent))
-and skills ([webship/webship-js-skills](https://github.com/webship/webship-js-skills))
-as the folder `automated-functional-testing-recipes/`; their
-`install-book.sh` copies it to `.claude/automated-functional-testing-recipes/`.
+plus appendices. The book, *Automated Functional Testing Recipes*, has its
+own repository,
+[webship/automated-functional-testing-recipes](https://github.com/webship/automated-functional-testing-recipes),
+and reads online at https://webship.co/docs/books/automated-functional-testing-recipes.
+The [webship-js Claude Code plugin](https://github.com/webship/webship-js-claude-plugin)
+ships its index as the `automated-functional-testing-recipes` skill, with each
+chapter read on demand from that repository; the agents and task skills are
+also in [webship/ai-agents](https://github.com/webship/ai-agents).
