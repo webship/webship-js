@@ -22,7 +22,7 @@ Webship-js is a BDD-first browser-automation harness built on Playwright + Cucum
 | [09 API testing](09-api-testing.md) | Direct HTTP from BDD |
 | [10 Accessibility](10-accessibility.md) | POUR smoke checks |
 | [11 Debugging](11-debugging.md) | Screenshots, headed, traces, reports |
-| [12 AI agent guide](12-ai-agent-guide.md) | Wisdom + recipes from the Recipes book v1.0.30 (TDD AI / SPDD / Three Amigos / golden rules) |
+| [12 AI agent guide](12-ai-agent-guide.md) | Wisdom + recipes from the Recipes book v1.0.30 (TDD AI / SPDD / Three Amigos / golden rules), and the webship-js Claude Code plugin |
 | [13 FAQ](13-faq.md) | Common questions for newcomers |
 | [14 Recipes cookbook](14-recipes-cookbook.md) | 20 paste-and-go scenarios |
 | [15 Tag conventions](15-tag-conventions.md) | Standard tags + CI lane patterns |
